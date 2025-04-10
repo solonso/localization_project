@@ -1,0 +1,16 @@
+<launch>
+  <!-- Include another launch file -->
+  <include file="$(find localization_project)/launch/turtlebot_basic.launch" />
+
+  <!-- Run Python script 1 -->
+  <node name="imu_node" pkg="localization_project" type="imu_node.py" output="screen" />
+
+  <!-- Run Python script 2 -->
+  <node name="dead_reckoning" pkg="localization_project" type="dead_reckoning.py" output="screen" />
+
+ <!-- Run Python script 2 -->
+  <node name="visualization" pkg="localization_project" type="visualize.py" output="screen" />
+
+
+
+</launch>
