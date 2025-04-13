@@ -1,0 +1,34 @@
+Visualization Manager:
+  Class: "rviz/VisualizationManager"
+  Displays:
+    - Name: "RobotModel"
+      Class: "rviz/RobotModel"
+      Enabled: true
+    - Name: "GlobalMap"
+      Class: "rviz/PointCloud2"
+      Topic: "/slam/global_map"
+      Enabled: true
+      Color Transformer: "Intensity"
+    - Name: "Cloned Poses"
+      Class: "rviz/MarkerArray"
+      Topic: "/slam/cloned_poses"
+      Enabled: true
+    - Name: "Covariance Ellipses"
+      Class: "rviz/MarkerArray"
+      Topic: "/slam/cloned_covariance"
+      Enabled: true
+    - Name: "TF"
+      Class: "rviz/TF"
+      Enabled: true
+      Frame Timeout: 10.0
+    - Name: "2D Goal Pose"
+      Class: "rviz/InteractiveMarkers"
+      Enabled: true
+    - Name: "Grid"
+      Class: "rviz/Grid"
+      Enabled: true
+      Plane: XY
+  Fixed Frame: "world_ned"
+  Target Frame: "turtlebot/kobuki/base_footprint"
+  Global Options:
+    Background Color: [0.0, 0.0, 0.0]

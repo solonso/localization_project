@@ -1,0 +1,28 @@
+<launch>
+  <!-- Bring up simulation and robot -->
+  <include file="$(find localization_project)/launch/turtlebot_basic.launch" />
+
+  <!-- Launch Octomap pipeline -->
+  <include file="$(find localization_project)/launch/octomap.launch" />
+
+  <!-- IMU integration -->
+  <node name="imu_node" pkg="localization_project" type="imu_node.py" output="screen" />
+
+  <!-- Flatten Z from passthrough-filtered cloud -->
+  <node name="flatten_cloud_node" pkg="localization_project" type="flatten_cloud_node.py" output="screen" />
+
+  <!-- Pose-based EKF SLAM -->
+  <node name="dead_reckoning_slam" pkg="localization_project" type="dead_reckoning_slam.py" output="screen">
+    <param name="wheel_radius" value="0.033" />
+    <param name="wheel_base" value="0.230" />
+    <param name="use_imu" value="true" />
+    <param name="clone_interval" value="1.0" />
+    <param name="enable_cloning" value="true" />
+  </node>
+
+  <!-- Marker and pose visualization -->
+  <node name="visualization" pkg="localization_project" type="visualize.py" output="screen" />
+
+  <!-- Debug in RViz -->
+  <!-- <node name="rviz" pkg="rviz" type="rviz" args="-d $(find localization_project)/rviz/slam_view.rviz" /> -->
+</launch>

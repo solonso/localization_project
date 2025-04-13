@@ -12,6 +12,10 @@ from tf.transformations import quaternion_from_euler
 import tf2_ros
 from visualization_msgs.msg import Marker, MarkerArray
 from std_msgs.msg import ColorRGBA
+from shapely.geometry import Polygon
+import sensor_msgs.point_cloud2 as pc2
+from sensor_msgs.msg import PointCloud2
+import open3d as o3d
 
 class DeadReckoning:
     def __init__(self):
@@ -26,6 +30,9 @@ class DeadReckoning:
         self.odom_pub = rospy.Publisher('turtlebot/kobuki/base_footprint', Odometry, queue_size=10)
         self.cmd_pub = rospy.Publisher('/turtlebot/kobuki/commands/velocity', Twist, queue_size=10)
         self.tf_broadcaster = tf2_ros.TransformBroadcaster()
+
+        self.map_pub = rospy.Publisher('/slam/global_map', PointCloud2, queue_size=1)
+
 
         # initial state
         self.x, self.y, self.theta = 0.0, 0.0, 0.0
@@ -58,9 +65,44 @@ class DeadReckoning:
         rospy.Subscriber('/imu_yaw', Float64, self.fused_yaw_cb)
         rospy.Subscriber('/move_base_simple/goal', PoseStamped, self.goal_callback)
 
+        #ICP
+        rospy.Subscriber("/filtered_cloud", PointCloud2, self.filtered_cloud_cb)
+        # self.last_scan = None  # for ICP reference
+        self.scan_map = []
+        self.pose_map = []
+
+        self.R_icp = np.diag([0.05, 0.05, 0.02])  # ICP measurement noise
+        self.V_icp = np.eye(3)                   # Observation model noise transformation
+        self.mahalanobis_thresh = 0.2
+        self.R_imu = np.array([[0.01]]) # heading noise
+        self.pose_indices = []
+
+
+
+
     def fused_yaw_cb(self, msg):
-        if self.use_imu:
-            self.theta = msg.data
+        if not self.use_imu or len(self.pose_indices) < 1:
+            return
+
+        z = msg.data  # observed yaw
+
+        j_idx = self.pose_indices[-1]
+        theta_est = self.state_vector[j_idx + 2, 0]
+        innovation = math.atan2(math.sin(z - theta_est), math.cos(z - theta_est))
+
+        H = np.zeros((1, self.state_vector.shape[0]))
+        H[0, j_idx + 2] = 1.0
+
+        S = H @ self.state_cov @ H.T + self.R_imu
+        K = self.state_cov @ H.T @ np.linalg.inv(S)
+        self.state_vector += K * innovation
+        self.state_cov = (np.eye(self.state_cov.shape[0]) - K @ H) @ self.state_cov
+
+        self.theta = self.state_vector[j_idx + 2, 0]
+        self.theta = math.atan2(math.sin(self.theta), math.cos(self.theta))
+
+        rospy.loginfo("IMU corrected heading: %.2f°", math.degrees(self.theta))
+
 
     def goal_callback(self, msg):
         self.goal = (msg.pose.position.x, msg.pose.position.y)
@@ -152,6 +194,7 @@ class DeadReckoning:
         if self.enable_cloning and self.goal is not None and (t_now - self.last_clone_time >= self.clone_interval):
             self.last_clone_time = t_now
             pose = np.array([[self.x], [self.y], [self.theta]])
+            self.pose_indices.append(self.state_vector.shape[0])
             self.state_vector = np.vstack((self.state_vector, pose))
             self.state_cov = np.block([
                 [self.state_cov, np.zeros((self.state_cov.shape[0], 3))],
@@ -161,6 +204,24 @@ class DeadReckoning:
             self.publish_covariance_ellipse(pose, self.P, self.cloned_pose_id)
             rospy.loginfo("Cloned pose #%d", self.cloned_pose_id)
             self.cloned_pose_id += 1
+        
+        max_poses = 11 # max number of cloned poses to keep
+        if len(self.pose_indices) > max_poses:
+            delete_idx = 1  # keep the first pose (index 0)
+            start = self.pose_indices[delete_idx]
+            end = start + 3
+
+            # delete from state vector and covariance
+            self.state_vector = np.delete(self.state_vector, slice(start, end), axis=0)
+            self.state_cov = np.delete(self.state_cov, slice(start, end), axis=0)
+            self.state_cov = np.delete(self.state_cov, slice(start, end), axis=1)
+
+            # delete from scan and pose maps
+            self.pose_indices.pop(delete_idx)
+            self.scan_map.pop(delete_idx)
+            self.pose_map.pop(delete_idx)
+
+            rospy.loginfo("Deleted pose #%d from state and maps", delete_idx)
 
     def publish_cloned_pose(self, pose, marker_id):
         marker = Marker()
@@ -236,6 +297,223 @@ class DeadReckoning:
         #               dx, dy, rho, alpha,
         #               cmd.linear.x, cmd.angular.z)
 
+    ### ICP ###
+    def filtered_cloud_cb(self, msg: PointCloud2):
+        # Step 1: Convert PointCloud2 to numpy array and flatten
+        points = np.array([
+            p[:3] for p in pc2.read_points(msg, field_names=["x", "y", "z"], skip_nans=True)
+        ])
+        scan_2d = points[:, :2]  # drop z-axis
+
+        # Step 2: Skip until at least 2 poses exist
+        if len(self.pose_map) < 2:
+            # Initialize map with first pose
+            pose = np.array([[self.x], [self.y], [self.theta]])
+            self.pose_map.append(pose)
+            self.scan_map.append(scan_2d)
+            return
+
+        # Step 3: Check robot motion
+        dx = self.x - self.pose_map[-1][0, 0]
+        dy = self.y - self.pose_map[-1][1, 0]
+        dtheta = self.theta - self.pose_map[-1][2, 0]
+        if np.hypot(dx, dy) < 0.1 and abs(dtheta) < 0.1:
+            return  # Not enough motion to justify new scan
+
+        # Step 4: Attempt multi-scan ICP + EKF update
+        matched = self.multi_scan_icp_update(scan_2d)
+        if not matched:
+            rospy.logwarn("No valid ICP match found. Skipping update.")
+            return
+
+        # Step 5: Append pose and scan after accepted match
+        new_pose = np.array([[self.x], [self.y], [self.theta]])
+        self.pose_map.append(new_pose)
+        self.scan_map.append(scan_2d)
+        self.check_and_clone_pose()
+
+        # Step 6: Prune scan history
+        max_scans = 10
+        if len(self.scan_map) > max_scans:
+            self.scan_map.pop(0)
+            self.pose_map.pop(0)
+
+        # Step 7: Publish global map
+        rospy.loginfo("New scan added. Global map updated.")
+        self.publish_global_map()
+
+
+    def multi_scan_icp_update(self, current_scan_2d):
+        found_match = False
+
+        for i in reversed(range(len(self.scan_map) - 1)):  # exclude last scan
+            reference_scan = self.scan_map[i]
+            reference_pose = self.pose_map[i]
+
+            if not self.do_scans_overlap(reference_scan, current_scan_2d):
+                continue
+
+            _, T = self.run_icp(reference_scan, current_scan_2d)
+            dx_icp = T[0, 3]
+            dy_icp = T[1, 3]
+            dtheta_icp = math.atan2(T[1, 0], T[0, 0])
+
+            xj = np.array([[self.x], [self.y], [self.theta]])
+            xi = reference_pose
+            z_obs = np.array([[dx_icp], [dy_icp], [dtheta_icp]])
+            z_pred = self.h_observation(xj, xi)
+            innovation = z_obs - z_pred
+            innovation[2, 0] = math.atan2(math.sin(innovation[2, 0]), math.cos(innovation[2, 0]))
+
+            Hk = self.compute_jacobian(xi, xj)
+            S = Hk @ self.state_cov @ Hk.T + self.V_icp @ self.R_icp @ self.V_icp.T
+            D = innovation.T @ np.linalg.inv(S) @ innovation
+
+            if np.sqrt(D) < self.mahalanobis_thresh:
+                K = self.state_cov @ Hk.T @ np.linalg.inv(S)
+                self.state_vector += K @ innovation
+                self.state_cov = (np.eye(self.state_cov.shape[0]) - K @ Hk) @ self.state_cov
+
+                self.x = self.state_vector[-3, 0]
+                self.y = self.state_vector[-2, 0]
+                self.theta = self.state_vector[-1, 0]
+                self.theta = math.atan2(math.sin(self.theta), math.cos(self.theta))
+
+                rospy.loginfo("ICP update matched scan #%d | Δx=%.3f Δy=%.3f Δθ=%.2f° | D=%.3f",
+                            i, dx_icp, dy_icp, math.degrees(dtheta_icp), np.sqrt(D))
+                found_match = True
+                break
+
+        return found_match
+
+
+    ### ICP Helper Function ###
+    def run_icp(self, src_pts, tgt_pts):
+        src_pcd = o3d.geometry.PointCloud()
+        tgt_pcd = o3d.geometry.PointCloud()
+        src_pcd.points = o3d.utility.Vector3dVector(np.hstack((src_pts, np.zeros((src_pts.shape[0], 1)))))
+        tgt_pcd.points = o3d.utility.Vector3dVector(np.hstack((tgt_pts, np.zeros((tgt_pts.shape[0], 1)))))
+
+        threshold = 0.2
+        result = o3d.pipelines.registration.registration_icp(
+            src_pcd, tgt_pcd, threshold, np.eye(4),
+            o3d.pipelines.registration.TransformationEstimationPointToPoint()
+        )
+
+        rospy.loginfo("ICP fitness: %.4f", result.fitness)
+
+        # Apply transform to source to get aligned
+        src_pcd.transform(result.transformation)
+        aligned_pts = np.asarray(src_pcd.points)[:, :2]  # drop z
+
+        return aligned_pts, result.transformation
+    
+    def h_observation(self, xj, xi):
+        """Observation model h(xj, xi) = relative pose of j w.r.t i"""
+        dx = xj[0,0] - xi[0,0]
+        dy = xj[1,0] - xi[1,0]
+        dtheta = xj[2,0] - xi[2,0]
+
+        q = xi[2,0]
+        R = np.array([
+            [np.cos(q), np.sin(q)],
+            [-np.sin(q), np.cos(q)]
+        ])
+        pos = np.array([[dx], [dy]])
+        delta_pos = R @ pos
+        return np.vstack((delta_pos, [[dtheta]]))
+
+    def compute_jacobian(self, xi, xj):
+        """Compute Jacobian Hk with respect to the state vector"""
+        assert self.state_vector.shape[0] >= 6, "Not enough poses in state vector for ICP update"
+
+        q = xi[2,0]
+        dx = xj[0,0] - xi[0,0]
+        dy = xj[1,0] - xi[1,0]
+
+        dR_dtheta = np.array([
+            [-np.sin(q), np.cos(q)],
+            [-np.cos(q), -np.sin(q)]
+        ])
+
+        H_i = np.zeros((3, self.state_vector.shape[0]))
+        H_j = np.zeros((3, self.state_vector.shape[0]))
+
+        Ri = np.array([
+            [np.cos(q), np.sin(q)],
+            [-np.sin(q), np.cos(q)]
+        ])
+
+        H_i_block = np.zeros((3, 3))
+        H_i_block[0:2, 0:2] = -Ri
+        H_i_block[0:2, 2] = dR_dtheta @ np.array([[dx], [dy]]).flatten()
+        H_i_block[2, 2] = -1
+
+        H_j_block = np.zeros((3, 3))
+        H_j_block[0:2, 0:2] = Ri
+        H_j_block[2, 2] = 1
+
+        i_idx = self.pose_indices[-2]
+        j_idx = self.pose_indices[-1]
+
+        H_i[:, i_idx:i_idx+3] = H_i_block
+        H_j[:, j_idx:j_idx+3] = H_j_block
+
+        Hk = H_i + H_j
+        return Hk
+    
+    def do_scans_overlap(self, pcd1, pcd2):
+        scan1_coords = [(int(round(p[0])), int(round(p[1]))) for p in pcd1]
+        scan2_coords = [(int(round(p[0])), int(round(p[1]))) for p in pcd2]
+
+        poly1 = Polygon(scan1_coords).buffer(0)
+        poly2 = Polygon(scan2_coords).buffer(0)
+
+        if not poly1.is_valid or not poly2.is_valid:
+            return False
+
+        overlap_area = poly1.intersection(poly2).area
+        smaller_area = min(poly1.area, poly2.area)
+        overlap_percent = 100.0 * overlap_area / (smaller_area + 1e-6)
+
+        return overlap_percent >= 60.0
+
+    def publish_global_map(self):
+        if len(self.scan_map) != len(self.pose_map):
+            rospy.logwarn("Mismatch between scan and pose history.")
+            return
+
+        transformed_points = []
+
+        for scan, pose in zip(self.scan_map, self.pose_map):
+            x, y, theta = pose.flatten()
+
+            # Homogeneous transform for 2D point set
+            c, s = math.cos(theta), math.sin(theta)
+            R = np.array([[c, -s], [s, c]])
+            t = np.array([[x], [y]])
+
+            transformed = (R @ scan.T).T + t.T
+            transformed_z = np.zeros((transformed.shape[0], 1))  # z = 0
+            full_3d = np.hstack((transformed, transformed_z))  # (x, y, z)
+            transformed_points.append(full_3d)
+
+        all_points = np.vstack(transformed_points)
+
+        header = rospy.Header()
+        header.stamp = rospy.Time.now()
+        header.frame_id = "world_ned"
+
+        fields = [
+            pc2.PointField("x", 0, pc2.PointField.FLOAT32, 1),
+            pc2.PointField("y", 4, pc2.PointField.FLOAT32, 1),
+            pc2.PointField("z", 8, pc2.PointField.FLOAT32, 1)
+        ]
+
+        cloud_msg = pc2.create_cloud(header, fields, all_points)
+        self.map_pub.publish(cloud_msg)
+
+    
 if __name__ == '__main__':
     node = DeadReckoning()
     rospy.spin()

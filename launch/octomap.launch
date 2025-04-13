@@ -1,0 +1,41 @@
+<launch>
+    <!-- Depth to PointCloud -->
+    <node pkg="nodelet" type="nodelet" name="nodelet_manager" args="manager"/>
+    <node pkg="nodelet" type="nodelet" name="nodelet1"
+        args="load depth_image_proc/point_cloud_xyz nodelet_manager">
+        <remap from="camera_info" to="/turtlebot/kobuki/realsense/depth/camera_info"/>
+        <remap from="image_rect" to="/turtlebot/kobuki/realsense/depth/image_depth"/>
+        <remap from="points" to="point_cloud"/>
+    </node>
+
+    
+
+    <!-- Passthrough Filter (Include Ground) -->
+    <node pkg="nodelet" type="nodelet" name="passthrough" args="load pcl/PassThrough nodelet_manager" output="screen">
+        <remap from="~input" to="/point_cloud"/>
+        <remap from="~output" to="/filtered_cloud"/>
+        <rosparam>
+            filter_field_name: z
+            filter_limit_min: -0.5  <!-- Include ground -->
+            filter_limit_max: 2.0
+            keep_organized: false   <!-- Remove NaNs -->
+        </rosparam>
+    </node>
+
+    <!-- OctoMap Server -->
+    <node pkg="octomap_server" type="octomap_server_node" name="octomap">
+        <remap from="/cloud_in" to="/filtered_cloud"/>
+        <param name="frame_id" value="world_ned"/>
+        <param name="base_frame_id" value="turtlebot/base_link"/>
+        <param name="resolution" value="0.03"/>
+        <param name="sensor_model/max_range" value="2"/>
+        <param name="filter_ground" value="true"/>
+        <param name="ground_filter/distance" value="0.15"/> <!-- More tolerant -->
+        <param name="ground_filter/angle" value="0.15"/>    <!-- More tolerant -->
+        <param name="ground_filter/plane_distance" value="0.16"/>
+        <param name="pointcloud_min_z" value="-1"/>
+        <param name="pointcloud_max_z" value="2"/>
+        <param name="latch" value="false"/>
+        <param name="tf_buffer" value="2.0"/>
+    </node>
+</launch>
