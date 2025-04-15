@@ -1,8 +1,8 @@
 <launch>
     <!-- Configurable arguments -->
     <arg name="robot_name" default="turtlebot"/>
-    <arg name="simulation_data" default="$(find turtlebot_simulation)/resources"/>
-    <arg name="scenario_description" default="$(find turtlebot_simulation)/scenarios/turtlebot_planning.scn"/>
+    <arg name="simulation_data" default="$(find localization_project)/resources"/>
+    <arg name="scenario_description" default="$(find localization_project)/scenarios/turtlebot_basic.scn"/>
     <arg name="simulation_rate" default="1000.0"/>
     <arg name="graphics_resolution" default="1200 800"/>
     <arg name="graphics_quality" default="high"/>
@@ -22,16 +22,16 @@
         </node>
 
         <!-- Load ROS Control for active joints -->
-        <group ns="swiftpro">
+        <!-- <group ns="swiftpro">
             <rosparam command="load" file="$(find turtlebot_simulation)/config/turtlebot_velocity.yaml" />
             <node name="controller_spawner" pkg="controller_manager" type="spawner" output="screen" 
                 args="joint_state_controller joint_velocity_controller" />
             <node name="controller_spawner2" pkg="controller_manager" type="spawner" output="screen" 
-                args="--stopped joint1_position_controller joint2_position_controller joint3_position_controller joint4_position_controller" />
-        </group>
+                args="stopped joint1_position_controller joint2_position_controller joint3_position_controller joint4_position_controller" />
+        </group> -->
 
         <!-- Load ROS Control for passive joints-->
-        <group ns="swiftpro/stonefish_simulator">
+        <!-- <group ns="swiftpro/stonefish_simulator">
             <rosparam command="load" file="$(find turtlebot_simulation)/config/turtlebot_position.yaml" />
             <node name="controller_spawner" pkg="controller_manager" type="spawner" output="screen" 
                     args="joint_state_controller passive_joint_position_controller" />
@@ -39,10 +39,10 @@
                 <remap from="joint_states" to="/$(arg robot_name)/joint_states"/>
                 <remap from="command" to="/$(arg robot_name)/swiftpro/stonefish_simulator/passive_joint_position_controller/command"/>
             </node>
-        </group>
+        </group> -->
 
         <!-- Load robot description -->
-        <param name="robot_description" command="$(find xacro)/xacro '$(find turtlebot_description)/urdf/turtlebot.urdf.xacro'" />
+        <param name="robot_description" command="$(find xacro)/xacro '$(find localization_project)/urdf/turtlebot.urdf.xacro'" />
         <node name="robot_state_publisher" pkg="robot_state_publisher" type="robot_state_publisher"/>
 
         <!-- Run Diff Drive Controller -->
@@ -53,7 +53,7 @@
 
         <!-- Run Simple Odometry -->
         <!-- <node name="diff_drive_odom" pkg="turtlebot_simulation" type="diff_drive_odom.py" output="screen">
-            <rosparam command="load" file="$(find turtlebot_simulation)/config/turtlebot_odom.yaml" />
+            <rosparam command="load" file="$(find localization_project)/config/turtlebot_odom.yaml" />
             <remap from="joint_states" to="/$(arg robot_name)/joint_states"/>
             <remap from="odom" to="/$(arg robot_name)/kobuki/odom"/>
         </node> -->
@@ -61,6 +61,6 @@
         <node name="world_ned_to_odom" pkg="tf2_ros" type="static_transform_publisher" args="0 0 0 0 0 0 world_ned odom"/>
  
         <!-- RVIZ -->
-        <node pkg="rviz" type="rviz" name="rviz" args="-d $(find turtlebot_description)/rviz/turtlebot.rviz"/>
+        <node pkg="rviz" type="rviz" name="rviz" args="-d $(find localization_project)/rviz/turtlebot.rviz"/>
     </group>
 </launch>

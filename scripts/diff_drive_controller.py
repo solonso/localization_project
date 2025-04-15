@@ -15,7 +15,7 @@ class DiffDriveController:
         self.wheel_radius = 0.035
         self.wheel_base_distance = 0.230
 
-        self.sub = rospy.Subscriber("/turtlebot/kobuki/commands/velocityl", Twist, self.cmd_vel_callback)
+        self.sub = rospy.Subscriber("cmd_vel", Twist, self.cmd_vel_callback)
         self.pub = rospy.Publisher("wheel_velocities", Float64MultiArray, queue_size=10)
 
     def cmd_vel_callback(self, msg):
