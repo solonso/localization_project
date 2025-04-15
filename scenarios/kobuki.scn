@@ -31,7 +31,7 @@
 				<look name="black_plastic"/>
 				<compound_transform rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
 			</external_part>
-			
+
 			<external_part name="CasterBack" type="sphere" physics="surface">
 				<dimensions radius="0.0165"/>
 				<origin rpy="0.0 0.0 0.0" xyz="-0.138 0.0 0.18138"/>
@@ -104,16 +104,16 @@
 
 		<link name="WheelL" type="cylinder" physics="surface">
 			<dimensions radius="0.035" height="0.02"/>
-    		<origin rpy="${pi/2.0} 0.0 0.0" xyz="0.0 0.0 0.0"/>
-    		<material name="Rubber1"/>
-    		<look name="rubber"/>
+			<origin rpy="${pi/2.0} 0.0 0.0" xyz="0.0 0.0 0.0"/>
+			<material name="Rubber1"/>
+			<look name="rubber"/>
 		</link>
 
 		<link name="WheelR" type="cylinder" physics="surface">
 			<dimensions radius="0.035" height="0.02"/>
-    		<origin rpy="${pi/2.0} 0.0 0.0" xyz="0.0 0.0 0.0"/>
-    		<material name="Rubber2"/>
-    		<look name="rubber"/>
+			<origin rpy="${pi/2.0} 0.0 0.0" xyz="0.0 0.0 0.0"/>
+			<material name="Rubber2"/>
+			<look name="rubber"/>
 		</link>
 
 		<joint name="wheel_left_joint" type="revolute">
@@ -142,18 +142,18 @@
 
 		<sensor name="wheel_encoder_left" rate="100.0" type="encoder">
 			<joint name="wheel_left_joint"/>
-			<ros_publisher topic="/$(arg robot_name)/joint_states" />
+			<ros_publisher topic="/$(arg robot_name)/joint_states"/>
 		</sensor>
 
 		<sensor name="wheel_encoder_right" rate="100.0" type="encoder">
 			<joint name="wheel_right_joint"/>
-			<ros_publisher topic="/$(arg robot_name)/joint_states" />
+			<ros_publisher topic="/$(arg robot_name)/joint_states"/>
 		</sensor>
 
 		<sensor name="odometry" rate="100.0" type="odometry">
 			<noise position="0.00" velocity="0.00" angle="0.0" angular_velocity="0.0"/>
 			<history samples="1"/>
-			<origin xyz="0.0 0.0 -0.2" rpy="0.0 0.0 0.0"/>
+			<origin xyz="0.0 0.0 0.0" rpy="0.0 0.0 0.0"/>
 			<link name="Base"/>
 			<ros_publisher topic="/$(arg robot_name)/odom_ground_truth"/>
 		</sensor>
@@ -168,7 +168,8 @@
 		<sensor name="rplidar" rate="5.0" type="multibeam">
 			<specs fov="360.0" steps="800"/>
 			<range distance_min="0.2" distance_max="12.0"/>
-			<origin xyz="-0.02 0.0 0.0189" rpy="0.0 0.0 0.0"/>
+			<!-- <origin xyz="-0.02 0.0 0.0189" rpy="0.0 0.0 0.0"/> -->
+			<origin xyz="-0.02 0.0 0.01918" rpy="0 0 3.14159"/>
 			<link name="Base"/>
 			<ros_publisher topic="/$(arg robot_name)/kobuki/sensors/rplidar"/>
 		</sensor>

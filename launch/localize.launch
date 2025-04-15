@@ -1,4 +1,5 @@
 <launch>
+  
   <!-- Include another launch file -->
   <include file="$(find localization_project)/launch/turtlebot_basic.launch" />
 
@@ -11,6 +12,6 @@
  <!-- Run Python script 2 -->
   <node name="visualization" pkg="localization_project" type="visualize.py" output="screen" />
 
-
+  
 
 </launch>

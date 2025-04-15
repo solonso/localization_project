@@ -459,7 +459,8 @@
 		<sensor name="kobuki/rplidar" rate="5.0" type="multibeam">
 			<specs fov="360.0" steps="800"/>
 			<range distance_min="0.2" distance_max="12.0"/>
-			<origin xyz="-0.02 0.0 0.0189" rpy="0.0 0.0 0.0"/>
+			<!-- <origin xyz="-0.02 0.0 0.0189" rpy="0.0 0.0 0.0"/> -->
+			<origin xyz="-0.02 0.0 0.01918" rpy="0 0 3.14159"/>
 			<link name="Base"/>
 			<ros_publisher topic="/$(arg robot_name)/kobuki/sensors/rplidar"/>
 		</sensor>
