@@ -39,6 +39,14 @@ class Visualizer:
         self.cov_pub = rospy.Publisher('/slam/cloned_cov_ellipse', MarkerArray, queue_size=10)
         ############
 
+        ##########
+        rospy.Subscriber('/slam/icp_corrected_pose', PoseWithCovarianceStamped, self.corrected_pose_cb)
+        self.icp_marker_pub = rospy.Publisher('/slam/icp_corrected_markers', MarkerArray, queue_size=10)
+        self.icp_cov_pub = rospy.Publisher('/slam/icp_covariance_ellipses', MarkerArray, queue_size=10)
+        self.icp_id = 0
+        #################
+
+
     
     def odom_callback(self, msg):
         pose = PoseStamped()
@@ -219,6 +227,64 @@ class Visualizer:
         self.clone_pub.publish(MarkerArray(markers=[marker]))
         self.cov_pub.publish(MarkerArray(markers=[ell]))
         self.clone_id += 1
+    
+    ###########ICP##############
+    def corrected_pose_cb(self, msg):
+        x = msg.pose.pose.position.x
+        y = msg.pose.pose.position.y
+        q = msg.pose.pose.orientation
+        _, _, theta = tf.transformations.euler_from_quaternion([q.x, q.y, q.z, q.w])
+
+        cov = np.array(msg.pose.covariance).reshape(6, 6)
+        cov3 = cov[np.ix_([0, 1, 5], [0, 1, 5])]
+
+        # Pose marker
+        marker = Marker()
+        marker.header.frame_id = "world_ned"
+        marker.header.stamp = rospy.Time.now()
+        marker.ns = "icp_pose"
+        marker.id = self.icp_id
+        marker.type = Marker.CUBE
+        marker.action = Marker.ADD
+        marker.pose.position.x = x
+        marker.pose.position.y = y
+        marker.pose.position.z = 0.0
+        marker.pose.orientation = q
+        marker.scale.x = 0.05
+        marker.scale.y = 0.05
+        marker.scale.z = 0.05
+        marker.color = ColorRGBA(0.8, 0.3, 0.1, 1.0)
+
+        # Covariance ellipse
+        eigvals, eigvecs = np.linalg.eig(cov3[:2, :2])
+        a = 0.1 * np.sqrt(eigvals[0])
+        b = 0.1 * np.sqrt(eigvals[1])
+        angle = math.atan2(eigvecs[1, 0], eigvecs[0, 0])
+        q_cov = tf.transformations.quaternion_from_euler(0, 0, angle)
+
+        ell = Marker()
+        ell.header.frame_id = "world_ned"
+        ell.header.stamp = rospy.Time.now()
+        ell.ns = "icp_cov"
+        ell.id = self.icp_id
+        ell.type = Marker.CYLINDER
+        ell.action = Marker.ADD
+        ell.pose.position.x = x
+        ell.pose.position.y = y
+        ell.pose.position.z = 0.01
+        ell.pose.orientation.x = q_cov[0]
+        ell.pose.orientation.y = q_cov[1]
+        ell.pose.orientation.z = q_cov[2]
+        ell.pose.orientation.w = q_cov[3]
+        ell.scale.x = a
+        ell.scale.y = b
+        ell.scale.z = 0.01
+        ell.color = ColorRGBA(0.9, 0.4, 0.0, 0.6)
+
+        self.icp_marker_pub.publish(MarkerArray(markers=[marker]))
+        self.icp_cov_pub.publish(MarkerArray(markers=[ell]))
+        self.icp_id += 1
+
 
 
 if __name__ == '__main__':
