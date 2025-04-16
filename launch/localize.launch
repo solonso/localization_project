@@ -1,5 +1,4 @@
 <launch>
-  
   <!-- Include another launch file -->
   <include file="$(find localization_project)/launch/turtlebot_basic.launch" />
 

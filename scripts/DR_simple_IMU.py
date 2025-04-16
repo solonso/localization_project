@@ -15,9 +15,10 @@ class DeadReckoning:
     def __init__(self):
         rospy.init_node('dead_reckoning_node', anonymous=False)
 
-        # Robot parameters
-        self.wheel_radius = 0.033
-        self.wheel_base = 0.23
+        # Robot parameters with bias injection
+        self.wheel_radius = rospy.get_param("~wheel_radius", 0.033)
+        self.wheel_base = rospy.get_param("~wheel_base", 0.23)
+        self.use_imu = rospy.get_param("~use_imu", True)
 
         # Publishers
         self.odom_pub = rospy.Publisher('turtlebot/kobuki/base_footprint', Odometry, queue_size=10)
@@ -40,7 +41,8 @@ class DeadReckoning:
         rospy.Subscriber('/imu_yaw', Float64, self.fused_yaw_cb)
 
     def fused_yaw_cb(self, msg):
-        self.theta = msg.data
+        if self.use_imu:
+            self.theta = msg.data
 
     def joint_state_cb(self, msg):
         t = rospy.Time.now()
@@ -58,6 +60,10 @@ class DeadReckoning:
 
         linear_vel = (left_wheel_vel + right_wheel_vel) * self.wheel_radius / 2.0
         angular_vel = (right_wheel_vel - left_wheel_vel) * self.wheel_radius / self.wheel_base
+
+        if not self.use_imu:
+            self.theta += angular_vel * dt
+            self.theta = math.atan2(math.sin(self.theta), math.cos(self.theta))
 
         self.update(linear_vel, angular_vel, dt)
 
@@ -123,8 +129,6 @@ class DeadReckoning:
     def update(self, v, w, dt):
         self.x += v * dt * math.cos(self.theta)
         self.y += v * dt * math.sin(self.theta)
-        self.theta += w * dt
-        self.theta = math.atan2(math.sin(self.theta), math.cos(self.theta))
 
         Fx = np.array([
             [1, 0, -v * dt * math.sin(self.theta)],
