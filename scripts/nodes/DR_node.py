@@ -40,7 +40,9 @@ class DeadReckoning:
         self.odom_pub = rospy.Publisher('turtlebot/kobuki/base_footprint', Odometry, queue_size=10)
         self.tf_broadcaster = tf2_ros.TransformBroadcaster()
         self.pose_cov_pub = rospy.Publisher('/current_pose_cov', PoseWithCovarianceStamped, queue_size=10) # for pose covariance
-
+        
+        #Scan
+        rospy.set_param("/scan_mode", False)
 
         # State
         self.x = 0.0
@@ -150,8 +152,10 @@ class DeadReckoning:
         cmd.angular.z = 0.2
 
         while not rospy.is_shutdown():
-            cmd_pub.publish(cmd)
-            rate.sleep()
+            # print(rospy.get_param('/scan_mode'))
+            if rospy.get_param('/scan_mode')==False:
+                cmd_pub.publish(cmd)
+                rate.sleep()
 
     def update(self, v, w, dt):
         self.x += v * dt * math.cos(self.theta)
