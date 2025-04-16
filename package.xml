@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>localization_project</name>
+  <version>0.1.0</version>
+  <description>RGBD to PointCloud conversion using Open3D</description>
+
+  <maintainer email="u1999254@campus.udg.edu">Enis Hidri</maintainer>
+  <license>MIT</license>
+  <author email="u1999254@campus.udg.edu">Enis Hidri</author>
+
+  <!-- Build and Run Dependencies -->
+  <buildtool_depend>catkin</buildtool_depend>
+  <build_depend>message_generation</build_depend>
+  <exec_depend>message_runtime</exec_depend>
+
+  <!-- Core ROS Dependencies -->
+  <depend>rospy</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>cv_bridge</depend>
+  <depend>octomap_msgs</depend>
+  <depend>octomap_ros</depend>
+
+  <!-- Python3 Dependencies (for Open3D) -->
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-opencv</exec_depend>
+  <exec_depend>python3-open3d</exec_depend>
+
+  <!-- For pip packages (if not available via apt) -->
+  <export>
+    <!--<pip_requirements>requirements.txt</pip_requirements>-->
+  </export>
+</package>
