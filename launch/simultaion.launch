@@ -1,4 +1,17 @@
 <launch>
     <include file="$(find hands_on_planning_project)/launch/turtlebot_basic.launch"/> 
     <!-- <include file="$(find hands_on_planning_project)/launch/octomap.launch"/>  -->
+
+    <!-- IMU -->
+    <node name="imu_node" pkg="localization_project" type="imu_node.py" output="screen" />
+
+    <!-- FOR DEADRECKONING -->
+    <node name="dead_reckoning" pkg="localization_project" type="DR_node.py" output="screen"> 
+    <param name="wheel_radius" value="0.040"/>
+    <param name="wheel_base" value="0.210"/> 
+    <param name="use_imu" value="false"/>
+    </node>
+
+    <!-- FOR VISUALIZATION -->
+    <node name="visualization" pkg="localization_project" type="visualize_node.py" output="screen" />
 </launch>

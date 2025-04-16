@@ -9,8 +9,6 @@ Responsibilities:
 - Publish interactive markers, shapes, or paths for debugging
 - Optionally display laser scans, point clouds, or the entire map
 """
-
-
 import rospy
 import math
 from nav_msgs.msg import Odometry, Path
