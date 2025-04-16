@@ -1,24 +1,35 @@
 <launch>
-    <!-- Depth to PointCloud -->
-    <node pkg="nodelet" type="nodelet" name="nodelet_manager" args="manager"/>
-    <node pkg="nodelet" type="nodelet" name="nodelet1"
-        args="load depth_image_proc/point_cloud_xyz nodelet_manager">
-        <remap from="camera_info" to="/turtlebot/kobuki/realsense/depth/camera_info"/>
-        <remap from="image_rect" to="/turtlebot/kobuki/realsense/depth/image_depth"/>
-        <remap from="points" to="point_cloud"/>
-    </node>
+  <!-- Include another launch file -->
+  <include file="$(find localization_project)/launch/basic.launch" />
 
-    <!-- Passthrough Filter (Include Ground) -->
-    <node pkg="nodelet" type="nodelet" name="passthrough" args="load pcl/PassThrough nodelet_manager" output="screen">
-        <remap from="~input" to="/point_cloud"/>
-        <remap from="~output" to="/filtered_cloud"/>
-        <rosparam>
-            filter_field_name: y
-            filter_limit_min: -0.015 <!-- Iresolution 0.002 -> 1 row -->
-            filter_limit_max: -0.008
-            keep_organized: false   <!-- Remove NaNs -->
-        </rosparam>
-    </node>
+  <!-- Run Python script 1 -->
+  <node name="imu_node" pkg="localization_project" type="imu_node.py" output="screen" />
+
+  <!-- Run Python script 2 -->
+  <!-- <node name="dead_reckoning" pkg="localization_project" type="dead_reckoning.py" output="screen" /> -->
+  
+  <!-- <node name="dead_reckoning" pkg="localization_project" type="dead_reckoning.py" output="screen"> -->
+  <!-- <param name="wheel_radius" value="0.040"/> -->
+  <!-- <param name="wheel_base" value="0.210"/>  -->
+  <!-- <param name="use_imu" value="false"/>      Toggle IMU -->
+  <!-- </node> -->
+
+  <!-- deadreckoning with slam -->
+  <node name="dead_reckoning_slam" pkg="localization_project" type="DR_node.py" output="screen">
+  <param name="wheel_radius" value="0.033"/>
+  <param name="wheel_base" value="0.230"/>
+  <param name="use_imu" value="true"/>
+  <param name="clone_interval" value="1.0"/>  <!-- New parameter for state growth -->
+  <param name="enable_cloning" value="true"/>      <!-- set false to disable growth -->
+  </node>
+
+  <!-- Scan -->
+  <!-- <node name="lidar_projector" pkg="localization_project" type="lidar_projector_node.py" output="screen">
+  <remap from="/scan" to="/turtlebot/kobuki/sensors/rplidar"/>
+  </node> -->
+
+ <!-- Run Python script 2 -->
+  <node name="visualization" pkg="localization_project" type="visualize_node.py" output="screen" />
 
 
 </launch>
