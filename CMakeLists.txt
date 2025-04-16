@@ -5,17 +5,15 @@ find_package(catkin REQUIRED COMPONENTS
   rospy
   sensor_msgs
   std_msgs
-  cv_bridge
-  # geometry_msgs  # for service messages
-  # message_generation  # for service messages
+  cv_bridge 
 )
 
  
 catkin_package(
-  CATKIN_DEPENDS rospy sensor_msgs std_msgs cv_bridge geometry_msgs message_runtime
+  CATKIN_DEPENDS rospy sensor_msgs std_msgs cv_bridge 
 )
 
-catkin_python_setup()
+# catkin_python_setup()
 
 # Install Python scripts
 catkin_install_python(PROGRAMS

@@ -9,9 +9,7 @@
   <author email="u1999254@campus.udg.edu">Enis Hidri</author>
 
   <!-- Build and Run Dependencies -->
-  <buildtool_depend>catkin</buildtool_depend>
-  <build_depend>message_generation</build_depend>
-  <exec_depend>message_runtime</exec_depend>
+  <buildtool_depend>catkin</buildtool_depend> 
 
   <!-- Core ROS Dependencies -->
   <depend>rospy</depend>
