@@ -24,6 +24,9 @@ from std_msgs.msg import Float64
 from tf.transformations import quaternion_from_euler
 import tf2_ros
 
+from geometry_msgs.msg import PoseWithCovarianceStamped # for pose covariance
+
+
 class DeadReckoning:
     def __init__(self):
         rospy.init_node('dead_reckoning_node', anonymous=False)
@@ -36,6 +39,8 @@ class DeadReckoning:
         # Publishers
         self.odom_pub = rospy.Publisher('turtlebot/kobuki/base_footprint', Odometry, queue_size=10)
         self.tf_broadcaster = tf2_ros.TransformBroadcaster()
+        self.pose_cov_pub = rospy.Publisher('/current_pose_cov', PoseWithCovarianceStamped, queue_size=10) # for pose covariance
+
 
         # State
         self.x = 0.0
@@ -126,6 +131,15 @@ class DeadReckoning:
         tf_msg.transform.rotation.w = q[3]
 
         self.tf_broadcaster.sendTransform(tf_msg)
+
+        # Publish pose covariance
+        pose_cov_msg = PoseWithCovarianceStamped()
+        pose_cov_msg.header.stamp = t
+        pose_cov_msg.header.frame_id = 'world_ned'
+        pose_cov_msg.pose.pose = odom.pose.pose
+        pose_cov_msg.pose.covariance = odom.pose.covariance
+        self.pose_cov_pub.publish(pose_cov_msg)
+
 
     def move_in_circle(self):
         cmd_pub = rospy.Publisher('/turtlebot/kobuki/commands/velocity', Twist, queue_size=10)

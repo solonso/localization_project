@@ -6,6 +6,10 @@ from nav_msgs.msg import Odometry, Path
 from geometry_msgs.msg import PoseStamped, Point
 from visualization_msgs.msg import Marker, MarkerArray
 from std_msgs.msg import ColorRGBA
+from geometry_msgs.msg import PoseWithCovarianceStamped
+import tf
+import numpy as np
+
 
 class Visualizer:
     def __init__(self):
@@ -27,6 +31,14 @@ class Visualizer:
         self.drop_marker_id = 0   # to assign unique IDs to successive markers
         self.last_triangle_time = rospy.Time.now()
         self.triangle_drop_interval = rospy.Duration(3.0)  # 1 second
+
+        ################
+        rospy.Subscriber('/slam/cloned_pose_cov', PoseWithCovarianceStamped, self.clone_callback)
+        self.clone_id = 0
+        self.clone_pub = rospy.Publisher('/slam/cloned_pose_marker', MarkerArray, queue_size=10)
+        self.cov_pub = rospy.Publisher('/slam/cloned_cov_ellipse', MarkerArray, queue_size=10)
+        ############
+
     
     def odom_callback(self, msg):
         pose = PoseStamped()
@@ -151,6 +163,63 @@ class Visualizer:
 
         # Increment the drop marker id for uniqueness.
         self.drop_marker_id += 1
+    
+    def clone_callback(self, msg):
+        x = msg.pose.pose.position.x
+        y = msg.pose.pose.position.y
+        q = msg.pose.pose.orientation
+        _, _, theta = tf.transformations.euler_from_quaternion([q.x, q.y, q.z, q.w])
+
+        cov = np.array(msg.pose.covariance).reshape(6, 6)
+        cov3 = cov[np.ix_([0,1,5],[0,1,5])]
+
+        # Pose marker
+        marker = Marker()
+        marker.header.frame_id = "world_ned"
+        marker.header.stamp = rospy.Time.now()
+        marker.ns = "cloned_pose"
+        marker.id = self.clone_id
+        marker.type = Marker.SPHERE
+        marker.action = Marker.ADD
+        marker.pose.position.x = x
+        marker.pose.position.y = y
+        marker.pose.position.z = 0.0
+        marker.pose.orientation = msg.pose.pose.orientation
+        marker.scale.x = 0.05
+        marker.scale.y = 0.05
+        marker.scale.z = 0.05
+        marker.color = ColorRGBA(0.1, 0.1, 0.8, 1.0)
+
+        # Covariance ellipse
+        eigvals, eigvecs = np.linalg.eig(cov3[:2, :2])
+        a = 0.1 * np.sqrt(eigvals[0])
+        b = 0.1 * np.sqrt(eigvals[1])
+        angle = math.atan2(eigvecs[1, 0], eigvecs[0, 0])
+        q_cov = tf.transformations.quaternion_from_euler(0, 0, angle)
+
+        ell = Marker()
+        ell.header.frame_id = "world_ned"
+        ell.header.stamp = rospy.Time.now()
+        ell.ns = "cov_ellipse"
+        ell.id = self.clone_id
+        ell.type = Marker.CYLINDER
+        ell.action = Marker.ADD
+        ell.pose.position.x = x
+        ell.pose.position.y = y
+        ell.pose.position.z = 0.01
+        ell.pose.orientation.x = q_cov[0]
+        ell.pose.orientation.y = q_cov[1]
+        ell.pose.orientation.z = q_cov[2]
+        ell.pose.orientation.w = q_cov[3]
+        ell.scale.x = a
+        ell.scale.y = b
+        ell.scale.z = 0.01
+        ell.color = ColorRGBA(0.2, 0.8, 0.2, 0.6)
+
+        self.clone_pub.publish(MarkerArray(markers=[marker]))
+        self.cov_pub.publish(MarkerArray(markers=[ell]))
+        self.clone_id += 1
+
 
 if __name__ == '__main__':
     vis = Visualizer()

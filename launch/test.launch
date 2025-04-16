@@ -5,14 +5,6 @@
   <!-- Run Python script 1 -->
   <node name="imu_node" pkg="localization_project" type="imu_node.py" output="screen" />
 
-  <!-- Run Python script 2 -->
-  <!-- <node name="dead_reckoning" pkg="localization_project" type="dead_reckoning.py" output="screen" /> -->
-  
-  <!-- <node name="dead_reckoning" pkg="localization_project" type="dead_reckoning.py" output="screen"> -->
-  <!-- <param name="wheel_radius" value="0.040"/> -->
-  <!-- <param name="wheel_base" value="0.210"/>  -->
-  <!-- <param name="use_imu" value="false"/>      Toggle IMU -->
-  <!-- </node> -->
 
   <!-- deadreckoning with slam -->
   <node name="dead_reckoning_slam" pkg="localization_project" type="DR_node.py" output="screen">
@@ -23,10 +15,12 @@
   <param name="enable_cloning" value="true"/>      <!-- set false to disable growth -->
   </node>
 
-  <!-- Scan -->
-  <!-- <node name="lidar_projector" pkg="localization_project" type="lidar_projector_node.py" output="screen">
-  <remap from="/scan" to="/turtlebot/kobuki/sensors/rplidar"/>
-  </node> -->
+  <!-- pose manager -->
+  <node name="pose_manager" pkg="localization_project" type="pose_manager_node.py" output="screen">
+  <param name="clone_interval" value="10.0" />
+  </node>
+
+
 
  <!-- Run Python script 2 -->
   <node name="visualization" pkg="localization_project" type="visualize_node.py" output="screen" />
