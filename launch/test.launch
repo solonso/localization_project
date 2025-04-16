@@ -20,7 +20,7 @@
     <param name="clone_interval" value="10.0" />
   </node>
 
-  <!-- Teleop -->
+  <!-- Teleop Needs to run seprately to accept input from keyboard -->
   <!-- <node name="teleop_robot" pkg="localization_project" type="teleop_robot.py" output="screen"/> -->
 
   <!-- Visualization -->
@@ -28,4 +28,10 @@
 
   <!-- Scan node -->
   <!-- <node name="scan" pkg="localization_project" type="scan_node.py" output="screen"/> -->
+
+  <!-- Octomap for Pointcloud -->
+
+  <include file="$(find localization_project)/launch/octomap.launch"/> 
+
+  
 </launch>

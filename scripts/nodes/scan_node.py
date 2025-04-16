@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 import rospy
+import numpy as np
 from geometry_msgs.msg import Twist
 from std_msgs.msg import Bool
-import numpy as np
+from sensor_msgs.msg import PointCloud2
+import sensor_msgs.point_cloud2 as pc2
+import matplotlib.pyplot as plt
 
 class Explorer:
     def __init__(self):
@@ -13,6 +16,44 @@ class Explorer:
         self.rate = rospy.Rate(10)  # 10 Hz
         self.scan_interval = rospy.get_param("~scan_interval", 5)
         
+        self.sub = rospy.Subscriber("/filtered_cloud", PointCloud2, self.cloud_cb, queue_size=1)
+
+        self.cloud_saved = False
+        rospy.loginfo("Explorer: Waiting for first valid point cloud...")
+
+    def cloud_cb(self, msg):
+        rospy.loginfo("Explorer: Received point cloud, extracting...")
+
+        points = []
+        for pt in pc2.read_points(msg, field_names=["x", "y", "z"], skip_nans=True):
+            points.append([pt[0], pt[2]])  # use x and z for top-down 2D
+            print(pt[0],pt[1],pt[2])
+
+        if len(points) == 0:
+            rospy.logwarn("Explorer: Received empty point cloud.")
+            return
+
+        points = np.array(points)
+        np.save("/tmp/snapshot_cloud.npy", points)
+
+        # Plotting
+        try:
+            np.save("snapshot_cloud.npy", points)
+            plt.figure()
+            plt.scatter(points[:, 0], points[:, 1], s=1)
+            plt.xlabel("x [m]")
+            plt.ylabel("z [m]")
+            plt.axis("equal")
+            plt.grid(True)
+            plt.title("Single 2D Point Cloud Snapshot")
+            plt.savefig("tmp/snapshot_cloud.png")
+            plt.close()
+            rospy.loginfo("Explorer: Saved point cloud and image.")
+        except Exception as e:
+            rospy.logerr(f"Error saving point cloud: {e}")
+        self.cloud_saved = True
+        self.sub.unregister()
+
 
     def rotate_in_place(self, angular_speed=-0.5):
         rospy.loginfo("Explorer: Initializing rotation behavior.")
@@ -56,15 +97,14 @@ class Explorer:
         rospy.set_param("/scan_mode", False)
         rospy.loginfo("Scan mode disabled via ROS param.")
 
-    def conti_scan(self,event):
+    def conti_scan(self, event):
         self.start_scan()
         self.rotate_in_place()
         self.stop_scan()
 
 if __name__ == "__main__":
-   
     explorer = Explorer() 
-    rospy.Timer(rospy.Duration(30), explorer.conti_scan) 
+    # rospy.Timer(rospy.Duration(30), explorer.conti_scan) 
     try:
         rospy.spin()  # Keeps the node alive to let the timer run
     except rospy.ROSInterruptException:
