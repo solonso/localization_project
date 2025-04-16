@@ -2,28 +2,30 @@
   <!-- Include another launch file -->
   <include file="$(find localization_project)/launch/basic.launch" />
 
-  <!-- Run Python script 1 -->
+  <!-- IMU -->
   <node name="imu_node" pkg="localization_project" type="imu_node.py" output="screen" />
 
-
-  <!-- deadreckoning with slam -->
+  <!-- Dead reckoning -->
   <node name="dead_reckoning_slam" pkg="localization_project" type="DR_node.py" output="screen">
-  <param name="wheel_radius" value="0.033"/>
-  <param name="wheel_base" value="0.230"/>
-  <param name="use_imu" value="true"/>
-  <param name="clone_interval" value="1.0"/>  <!-- New parameter for state growth -->
-  <param name="enable_cloning" value="true"/>      <!-- set false to disable growth -->
+    <param name="wheel_radius" value="0.033"/>
+    <param name="wheel_base" value="0.230"/>
+    <param name="use_imu" value="true"/>
+    <param name="enable_cloning" value="true"/>
+    <param name="scan_mode" value="false"/>
+    <!-- <param name="scan_interval" value="30"/> -->
   </node>
 
-  <!-- pose manager -->
+  <!-- Pose manager -->
   <node name="pose_manager" pkg="localization_project" type="pose_manager_node.py" output="screen">
-  <param name="clone_interval" value="10.0" />
+    <param name="clone_interval" value="10.0" />
   </node>
 
+  <!-- Teleop -->
+  <!-- <node name="teleop_robot" pkg="localization_project" type="teleop_robot.py" output="screen"/> -->
 
+  <!-- Visualization -->
+  <node name="visualization" pkg="localization_project" type="visualize_node.py" output="screen"/>
 
- <!-- Run Python script 2 -->
-  <node name="visualization" pkg="localization_project" type="visualize_node.py" output="screen" />
-
-
+  <!-- Scan node -->
+  <!-- <node name="scan" pkg="localization_project" type="scan_node.py" output="screen"/> -->
 </launch>

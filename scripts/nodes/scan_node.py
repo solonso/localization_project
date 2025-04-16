@@ -12,7 +12,7 @@ class Explorer:
         self.bridge_pub = rospy.Publisher("/bridge_activation", Bool, queue_size=1, latch=True)
         self.rate = rospy.Rate(10)  # 10 Hz
         self.scan_interval = rospy.get_param("~scan_interval", 5)
-        rospy.Timer(rospy.Duration(), explorer.conti_scan) 
+        
 
     def rotate_in_place(self, angular_speed=-0.5):
         rospy.loginfo("Explorer: Initializing rotation behavior.")
@@ -64,6 +64,7 @@ class Explorer:
 if __name__ == "__main__":
    
     explorer = Explorer() 
+    rospy.Timer(rospy.Duration(30), explorer.conti_scan) 
     try:
         rospy.spin()  # Keeps the node alive to let the timer run
     except rospy.ROSInterruptException:

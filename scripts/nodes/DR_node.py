@@ -171,8 +171,8 @@ class DeadReckoning:
 
 if __name__ == '__main__':
     node = DeadReckoning()
-    try:
-        node.move_in_circle()
-    except rospy.ROSInterruptException:
-        pass
+    # try:
+        # node.move_in_circle()
+    # except rospy.ROSInterruptException:
+    #     pass
     rospy.spin()
