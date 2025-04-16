@@ -3,7 +3,7 @@
     <arg name="robot_name" default="turtlebot"/>
     <arg name="simulation_data" default="$(find turtlebot_simulation)/resources"/>
     <arg name="scenario_description" default="$(find turtlebot_simulation)/scenarios/turtlebot_basic.scn"/>
-    <arg name="simulation_rate" default="100.0"/>
+    <arg name="simulation_rate" default="1000.0"/>
     <arg name="graphics_resolution" default="1200 800"/>
     <arg name="graphics_quality" default="high"/>
 
@@ -50,22 +50,16 @@
             <remap from="cmd_vel" to="/$(arg robot_name)/kobuki/commands/velocity"/>
             <remap from="wheel_velocities" to="/$(arg robot_name)/kobuki/commands/wheel_velocities"/>
         </node>
- 
+
         <!-- Run Simple Odometry -->
-        <node name="diff_drive_odom" pkg="localization_project" type="odom_to_tf.py" output="screen">
-            <remap from="odom" to="/$(arg robot_name)/odom_ground_truth"/>
-            <param name="base_link" value="$(arg robot_name)/base_link"/>
-            <param name="fixed_frame" value="world_ned"/>
-        </node>
         <!-- <node name="diff_drive_odom" pkg="turtlebot_simulation" type="diff_drive_odom.py" output="screen">
             <rosparam command="load" file="$(find turtlebot_simulation)/config/turtlebot_odom.yaml" />
             <remap from="joint_states" to="/$(arg robot_name)/joint_states"/>
             <remap from="odom" to="/$(arg robot_name)/kobuki/odom"/>
         </node> -->
 
-        <!-- <node name="world_ned_to_odom" pkg="tf2_ros" type="static_transform_publisher" args="0 0 0 0 0 0 world_ned odom"/> -->
-        <node name="world2ned" pkg="tf2_ros" type="static_transform_publisher"
-        args="0 0 0 0 0 3.1415 world world_ned"/>
+        <node name="world_ned_to_odom" pkg="tf2_ros" type="static_transform_publisher" args="0 0 0 0 0 0 world_ned odom"/>
+ 
         <!-- RVIZ -->
         <node pkg="rviz" type="rviz" name="rviz" args="-d $(find turtlebot_description)/rviz/turtlebot.rviz"/>
     </group>

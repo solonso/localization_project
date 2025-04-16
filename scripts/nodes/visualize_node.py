@@ -1,14 +1,5 @@
 #!/usr/bin/env python3
 
-"""
-@file visualizer.py
-@brief Node for visualizing robot state, trajectories, and sensor data (e.g., in RViz).
-
-Responsibilities:
-- Subscribe to pose or map topics from the SLAM pipeline
-- Publish interactive markers, shapes, or paths for debugging
-- Optionally display laser scans, point clouds, or the entire map
-"""
 import rospy
 import math
 from nav_msgs.msg import Odometry, Path
@@ -18,7 +9,7 @@ from std_msgs.msg import ColorRGBA
 
 class Visualizer:
     def __init__(self):
-        rospy.init_node('visualizer', anonymous=True)
+        rospy.init_node('trajectory_visualizer', anonymous=True)
 
         self.path_pub = rospy.Publisher('/trajectory_path', Path, queue_size=10)
         # Corrected: Use MarkerArray as the message type here.
