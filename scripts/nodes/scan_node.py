@@ -45,7 +45,8 @@ class Explorer:
             self.exploration_cloud_pub.publish(self.latest_cloud_msg)
              
 
-    def rotate_in_place(self, angular_speed=-0.3):
+    def rotate_in_place(self):
+        angular_speed = rospy.get_param("~scan_speed", 0.3)  # rad/s
         rospy.loginfo("Explorer: Starting 360° rotation for scanning.")
         
         rotation_time = 2 * np.pi / abs(angular_speed)

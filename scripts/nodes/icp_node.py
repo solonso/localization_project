@@ -15,7 +15,9 @@ import open3d as o3d
 from sensor_msgs.msg import PointCloud2
 from std_msgs.msg import Float32MultiArray
 import sensor_msgs.point_cloud2 as pc2
-from plot import plot_np_pc,plot_two_np_pcs  # Assuming this plots the point cloud
+from std_msgs.msg import Header
+from sensor_msgs.msg import PointField
+from plot import plot_np_pc, plot_two_np_pcs
 
 
 class ICPNode:
@@ -26,14 +28,13 @@ class ICPNode:
         self.curr_cloud = None
 
         self.icp_covariance = rospy.get_param("~icp_covariance", [0.05, 0.05, 0.02])
-
-
         self.registration_thresh = rospy.get_param("~registration_thresh", 0.2)
 
         rospy.Subscriber("/slam/scan_prev", PointCloud2, self.prev_cb)
         rospy.Subscriber("/slam/scan_curr", PointCloud2, self.curr_cb)
 
         self.icp_result_pub = rospy.Publisher("/slam/icp_result", Float32MultiArray, queue_size=1)
+        self.aligned_pub = rospy.Publisher("/slam/scan_icp_aligned", PointCloud2, queue_size=1)
 
     def prev_cb(self, msg):
         self.prev_cloud = self.convert_pc2_to_np(msg)
@@ -43,19 +44,20 @@ class ICPNode:
 
         if self.prev_cloud is None or self.curr_cloud is None:
             return
-        plot_two_np_pcs(current_pc=self.curr_cloud , old_pc=self.prev_cloud)
-        displacement, error = self.run_icp(self.curr_cloud, self.prev_cloud)
+
+        plot_two_np_pcs(current_pc=self.curr_cloud, old_pc=self.prev_cloud)
+
+        displacement, error, aligned_np = self.run_icp(self.curr_cloud, self.prev_cloud)
+
         rospy.loginfo("ICP displacement: dx=%.3f dy=%.3f dtheta=%.3f RMSE=%.4f",
-              displacement[0], displacement[1], displacement[2], error)
+                      displacement[0], displacement[1], displacement[2], error)
 
         if error >= self.registration_thresh:
             rospy.logwarn("ICP error above threshold: %.3f", error)
             return
 
-        # Rk = [0.05, 0.05, 0.02]
-        # self.publish_result(displacement, Rk)
         self.publish_result(displacement, self.icp_covariance)
-
+        self.publish_cloud(aligned_np)
 
     def run_icp(self, A_np, B_np):
         source = o3d.geometry.PointCloud()
@@ -72,7 +74,11 @@ class ICPNode:
         T = reg.transformation
         dx, dy = T[0, 3], T[1, 3]
         theta = np.arctan2(T[1, 0], T[0, 0])
-        return (dx, dy, theta), reg.inlier_rmse
+
+        aligned = source.transform(T)  # modifies in place
+        aligned_np = np.asarray(aligned.points)
+
+        return (dx, dy, theta), reg.inlier_rmse, aligned_np
 
     def convert_pc2_to_np(self, msg):
         return np.array([p[:3] for p in pc2.read_points(msg, field_names=["x", "y", "z"], skip_nans=True)])
@@ -81,6 +87,19 @@ class ICPNode:
         msg = Float32MultiArray()
         msg.data = list(displacement) + list(Rk_diag)
         self.icp_result_pub.publish(msg)
+
+    def publish_cloud(self, cloud_np):
+        header = Header()
+        header.stamp = rospy.Time.now()
+        header.frame_id = "world_ned"
+        fields = [
+            PointField('x', 0, PointField.FLOAT32, 1),
+            PointField('y', 4, PointField.FLOAT32, 1),
+            PointField('z', 8, PointField.FLOAT32, 1)
+        ]
+        cloud_msg = pc2.create_cloud(header, fields, cloud_np.tolist())
+        self.aligned_pub.publish(cloud_msg)
+
 
 if __name__ == "__main__":
     ICPNode()
