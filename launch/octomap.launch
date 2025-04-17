@@ -21,7 +21,7 @@
     </node>
 
     <!-- Bridge node to activate octomap server -->
-    <node pkg="hands_on_planning_project" type="pc_activation_bridge_node.py" name="pc_activation_bridge_node" output="screen" />
+    <node pkg="localization_project" type="pc_activation_bridge_node.py" name="pc_activation_bridge_node" output="screen" />
 
     <!-- OctoMap Server -->
     <node pkg="octomap_server" type="octomap_server_node" name="octomap">

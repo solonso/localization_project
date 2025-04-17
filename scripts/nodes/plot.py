@@ -5,11 +5,8 @@ from sensor_msgs.msg import PointCloud2
 import sensor_msgs.point_cloud2 as pc2
 import matplotlib.pyplot as plt
 
-def plot_pc(topic="/octomap_point_cloud_centers", save_path="snapshot_cloud.png"):
-    try:
-        msg = rospy.wait_for_message(topic, PointCloud2)
-        rospy.loginfo("Point cloud message received.")
-
+def plot_pc(msg, save_path="snapshot_cloud.png"):
+    try: 
         # Extract x and y (horizontal plane) for top-down 2D map
         points = []
         for point in pc2.read_points(msg, field_names=["x", "y", "z"], skip_nans=True):
