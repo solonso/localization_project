@@ -15,7 +15,9 @@ import open3d as o3d
 from sensor_msgs.msg import PointCloud2
 from std_msgs.msg import Float32MultiArray
 import sensor_msgs.point_cloud2 as pc2
-from plot import plot_np_pc  # Assuming this plots the point cloud
+from plot import plot_np_pc,plot_two_np_pcs  # Assuming this plots the point cloud
+
+
 class ICPNode:
     def __init__(self):
         rospy.init_node("icp_node")
@@ -26,7 +28,7 @@ class ICPNode:
         self.icp_covariance = rospy.get_param("~icp_covariance", [0.05, 0.05, 0.02])
 
 
-        self.registration_thresh = rospy.get_param("~registration_thresh", 0.1)
+        self.registration_thresh = rospy.get_param("~registration_thresh", 0.2)
 
         rospy.Subscriber("/slam/scan_prev", PointCloud2, self.prev_cb)
         rospy.Subscriber("/slam/scan_curr", PointCloud2, self.curr_cb)
@@ -41,13 +43,12 @@ class ICPNode:
 
         if self.prev_cloud is None or self.curr_cloud is None:
             return
-        plot_np_pc(self.prev_cloud, "prev_cloud.png")
-        plot_np_pc(self.curr_cloud, "curr_cloud.png")
+        plot_two_np_pcs(current_pc=self.curr_cloud , old_pc=self.prev_cloud)
         displacement, error = self.run_icp(self.curr_cloud, self.prev_cloud)
         rospy.loginfo("ICP displacement: dx=%.3f dy=%.3f dtheta=%.3f RMSE=%.4f",
               displacement[0], displacement[1], displacement[2], error)
 
-        if error > self.registration_thresh:
+        if error >= self.registration_thresh:
             rospy.logwarn("ICP error above threshold: %.3f", error)
             return
 

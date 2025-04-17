@@ -33,7 +33,7 @@ class Explorer:
 
     def octomap_cb(self, msg):
         self.stitched_pc = msg
-        self.final_scan.publish(msg)
+        
 
     def cloud_cb(self, msg):
         if rospy.get_param("scan_mode"):
@@ -65,7 +65,8 @@ class Explorer:
         rospy.sleep(0.5)
         if self.stitched_pc is not None:
             plot_pc(self.stitched_pc) 
-        
+
+        self.final_scan.publish(self.stitched_pc)
         rospy.loginfo("Explorer: Scan rotation complete.")
 
     def start_scan(self):

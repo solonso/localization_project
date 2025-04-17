@@ -53,7 +53,7 @@ class SLAMNode:
     def cloud_cb(self, msg):
         if not self.initialized:
             return
-        plot_pc(msg, "pc.png")
+        # plot_pc(msg, "pc.png")
         scan_np = np.array([p[:3] for p in pc2.read_points(msg, field_names=["x", "y", "z"], skip_nans=True)])
         if len(scan_np) == 0:
             return
@@ -68,7 +68,7 @@ class SLAMNode:
 
         # self.pose_map.append(pose_vec)
         # self.scan_map.append(scan_np)
-        plot_np_pc(self.prev_cloud, "np.png")
+        # plot_np_pc(scan_np, "np.png")
         self.scan_buffer.add(scan_np, pose_vec)
 
 
@@ -92,13 +92,14 @@ class SLAMNode:
 
         # self.curr_idx = len(self.pose_map) - 1
         self.curr_idx = len(self.scan_buffer.scans) - 1
-        for j in range(self.curr_idx - 1):
-            self.match_idx = j
+        # for j in range(self.curr_idx):
             # self.publish_scans(self.scan_map[j], self.scan_map[self.curr_idx])
-            prev, curr = self.scan_buffer.get(j), self.scan_buffer.get(self.curr_idx)
+        if len(self.scan_buffer.scans) >1:
+            self.match_idx = self.curr_idx-1
+            prev, curr = self.scan_buffer.get(self.curr_idx-1), self.scan_buffer.get(self.curr_idx)
             self.publish_scans(prev[0], curr[0])
 
-            break  # Only one match per scan
+            # break  # Only one match per scan
 
     def icp_result_cb(self, msg):
         print(msg.data)
