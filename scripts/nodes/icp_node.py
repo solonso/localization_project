@@ -23,6 +23,9 @@ class ICPNode:
         self.prev_cloud = None
         self.curr_cloud = None
 
+        self.icp_covariance = rospy.get_param("~icp_covariance", [0.05, 0.05, 0.02])
+
+
         self.registration_thresh = rospy.get_param("~registration_thresh", 0.1)
 
         rospy.Subscriber("/slam/scan_prev", PointCloud2, self.prev_cb)
@@ -40,12 +43,17 @@ class ICPNode:
             return
 
         displacement, error = self.run_icp(self.curr_cloud, self.prev_cloud)
+        rospy.loginfo("ICP displacement: dx=%.3f dy=%.3f dtheta=%.3f RMSE=%.4f",
+              displacement[0], displacement[1], displacement[2], error)
+
         if error > self.registration_thresh:
             rospy.logwarn("ICP error above threshold: %.3f", error)
             return
 
-        Rk = [0.05, 0.05, 0.02]
-        self.publish_result(displacement, Rk)
+        # Rk = [0.05, 0.05, 0.02]
+        # self.publish_result(displacement, Rk)
+        self.publish_result(displacement, self.icp_covariance)
+
 
     def run_icp(self, A_np, B_np):
         source = o3d.geometry.PointCloud()

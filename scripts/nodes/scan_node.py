@@ -17,7 +17,7 @@ class Explorer:
         
         # === Parameters ===
         self.scan_interval = rospy.get_param("~scan_interval", 15)  # How often to scan (in seconds)
-        self.stitch_time = rospy.get_param("~stitch_time", 2.8)     # How often to stitch while scanning
+        self.stitch_time = rospy.get_param("~stitch_time", 2)     # How often to stitch while scanning
         self.rate = rospy.Rate(10)  # Loop rate
 
         # === PointCloud Handling ===

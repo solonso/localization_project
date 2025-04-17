@@ -1,40 +1,45 @@
 <launch>
-  <!-- Include another launch file -->
-  <include file="$(find localization_project)/launch/basic.launch" />
+    <!-- Basic robot and sensor config -->
+    <include file="$(find localization_project)/launch/basic.launch" />
 
-  <!-- IMU -->
-  <node name="imu_node" pkg="localization_project" type="imu_node.py" output="screen" />
+    <!-- IMU node -->
+    <node name="imu_node" pkg="localization_project" type="imu_node.py" output="screen" />
 
-  <!-- Dead reckoning -->
-  <node name="dead_reckoning_slam" pkg="localization_project" type="DR_node.py" output="screen">
-    <param name="wheel_radius" value="0.033"/>
-    <param name="wheel_base" value="0.230"/>
-    <param name="use_imu" value="true"/>
-    <param name="enable_cloning" value="true"/>
-    <param name="scan_mode" value="false"/>
-    <!-- <param name="scan_interval" value="30"/> -->
-  </node>
+    <!-- Dead reckoning -->
+    <node name="dead_reckoning_slam" pkg="localization_project" type="DR_node.py" output="screen">
+        <param name="wheel_radius" value="0.033"/>
+        <param name="wheel_base" value="0.230"/>
+        <param name="use_imu" value="true"/>
+        <param name="enable_cloning" value="true"/>
+        <param name="scan_mode" value="false"/>
+    </node>
 
-  <!-- Pose manager -->
-  <node name="pose_manager" pkg="localization_project" type="pose_manager_node.py" output="screen">
-    <param name="clone_interval" value="10.0" />
-  </node>
+    <!-- Pose manager -->
+    <node name="pose_manager" pkg="localization_project" type="pose_manager_node.py" output="screen">
+        <param name="clone_interval" value="10.0" />
+    </node>
 
-  <!-- Teleop Needs to run seprately to accept input from keyboard -->
-  <!-- <node name="teleop_robot" pkg="localization_project" type="teleop_robot.py" output="screen"/> -->
+    <!-- Visualization -->
+    <node name="visualization" pkg="localization_project" type="visualize_node.py" output="screen"/>
 
-  <!-- Visualization -->
-  <node name="visualization" pkg="localization_project" type="visualize_node.py" output="screen"/>
+    <!-- Octomap -->
+    <include file="$(find localization_project)/launch/octomap.launch"/>
 
-  <!-- Scan node -->
-  <!-- <node name="scan" pkg="localization_project" type="scan_node.py" output="screen">
-    <param name="stitch_time" value="3" />
-    <param name="scan_interval" value="20" />
-  </node> -->
+    <!-- Scan + Stitch Node -->
+    <node name="scan_node" pkg="localization_project" type="scan_node.py" output="screen">
+        <param name="scan_interval" value="20" />
+        <param name="stitch_time" value="2.5" />
+    </node>
 
-  <!-- Octomap for Pointcloud -->
+    <!-- SLAM Core Node -->
+    <node name="slam_node" pkg="localization_project" type="SLAM_node.py" output="screen">
+        <param name="max_poses" value="11" />
+    </node>
 
-  <include file="$(find localization_project)/launch/octomap.launch"/> 
-
-  
+    <!-- ICP Node -->
+    <node name="icp_node" pkg="localization_project" type="icp_node.py" output="screen">
+        <param name="registration_thresh" value="0.1" />
+        <param name="icp_covariance" value="[0.05, 0.05, 0.02]" />
+    </node>
 </launch>
+

@@ -11,6 +11,8 @@ from tf.transformations import euler_from_quaternion, quaternion_from_euler
 from nav_msgs.msg import Odometry
 from std_msgs.msg import Header
 from sensor_msgs.msg import PointField
+from utils.scan_buffer import ScanBuffer
+
 
 class SLAMNode:
     def __init__(self):
@@ -21,9 +23,10 @@ class SLAMNode:
         self.latest_pose = None
         self.latest_cov = None
 
-        self.scan_map = []
-        self.pose_map = []
+        # self.scan_map = []
+        # self.pose_map = []
         self.max_poses = rospy.get_param("~max_poses", 11)
+        self.scan_buffer = ScanBuffer(max_scans=self.max_poses)
         self.initialized = False
 
         rospy.Subscriber("/slam/cloned_pose_cov", PoseWithCovarianceStamped, self.pose_cb)
@@ -68,8 +71,10 @@ class SLAMNode:
                                              self.latest_pose.orientation.w])
         pose_vec = np.array([[x], [y], [theta]])
 
-        self.pose_map.append(pose_vec)
-        self.scan_map.append(scan_np)
+        # self.pose_map.append(pose_vec)
+        # self.scan_map.append(scan_np)
+        self.scan_buffer.add(scan_np, pose_vec)
+
 
         if self.state_vector.shape[0] == 3:
             self.state_vector = pose_vec
@@ -81,17 +86,22 @@ class SLAMNode:
                 [np.zeros((3, self.state_cov.shape[1])), self.latest_cov]
             ])
 
-        if len(self.pose_map) > self.max_poses:
-            self.pose_map.pop(1)
-            self.scan_map.pop(1)
+
+        if len(self.scan_buffer) > self.max_poses:
+            self.scan_buffer.pop_oldest()
+
             self.state_vector = np.delete(self.state_vector, [3, 4, 5], axis=0)
             self.state_cov = np.delete(self.state_cov, [3, 4, 5], axis=0)
             self.state_cov = np.delete(self.state_cov, [3, 4, 5], axis=1)
 
-        self.curr_idx = len(self.pose_map) - 1
+        # self.curr_idx = len(self.pose_map) - 1
+        self.curr_idx = len(self.scan_buffer) - 1
         for j in range(self.curr_idx - 1):
             self.match_idx = j
-            self.publish_scans(self.scan_map[j], self.scan_map[self.curr_idx])
+            # self.publish_scans(self.scan_map[j], self.scan_map[self.curr_idx])
+            prev, curr = self.scan_buffer.get(j), self.scan_buffer.get(self.curr_idx)
+            self.publish_scans(prev[0], curr[0])
+
             break  # Only one match per scan
 
     def icp_result_cb(self, msg):
@@ -102,14 +112,17 @@ class SLAMNode:
         Rk_vals = msg.data[3:]
         Rk = np.diag(Rk_vals)
 
-        z_hat = self.relative_pose(self.pose_map[self.match_idx], self.pose_map[self.curr_idx])
+        z_hat = self.relative_pose(self.scan_buffer.get(self.match_idx)[1], self.scan_buffer.get(self.curr_idx)[1])
         innovation = delta - z_hat
 
         H = self.compute_obs_jacobian(self.curr_idx, self.match_idx)
         S = H @ self.state_cov @ H.T + Rk
         D = innovation.T @ np.linalg.inv(S) @ innovation
         if D > 5.991:
+            rospy.loginfo("ICP rejected by Mahalanobis gating (D=%.3f)", D.item())
             return
+        else:
+            rospy.loginfo("ICP accepted (D=%.3f)", D.item())
 
         K = self.state_cov @ H.T @ np.linalg.inv(S)
         self.state_vector += K @ innovation
