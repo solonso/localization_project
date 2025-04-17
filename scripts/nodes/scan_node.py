@@ -41,10 +41,7 @@ class Explorer:
         if rospy.get_param("scan_mode") and self.latest_cloud_msg is not None:
             rospy.loginfo("Explorer: Stitching and publishing point cloud to OctoMap.")
             self.exploration_cloud_pub.publish(self.latest_cloud_msg)
-            self.stitched_pc = rospy.wait_for_message("/octomap_point_cloud_centers", PointCloud2)
-        # self.bridge_pub.publish(Bool(data=False))
-        #     # rospy.sleep(0.5)  # Small delay to ensure forwarding happens
-         
+             
 
     def rotate_in_place(self, angular_speed=-0.3):
         rospy.loginfo("Explorer: Starting 360° rotation for scanning.")
