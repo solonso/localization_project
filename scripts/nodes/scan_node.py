@@ -28,10 +28,12 @@ class Explorer:
  
         self.octomap_sub = rospy.Subscriber("/octomap_point_cloud_centers", PointCloud2, self.octomap_cb, queue_size=1)
         self.stitched_pc = None
-    
+        self.final_scan = rospy.Publisher("/final_scan", PointCloud2, queue_size=1)
+        
 
     def octomap_cb(self, msg):
         self.stitched_pc = msg
+        self.final_scan.publish(msg)
 
     def cloud_cb(self, msg):
         if rospy.get_param("scan_mode"):

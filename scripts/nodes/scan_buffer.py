@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 
 import numpy as np
+import rospy
 
 class ScanBuffer:
-    def __init__(self, max_scans=20):
+    def __init__(self, max_scans):
         self.scans = []       # list of np.array Nx3
         self.poses = []       # list of np.array 3x1
-        self.max_scans = max_scans
+        self.max_scans = rospy.get_param("~max_scans", 11)
 
     def add(self, cloud_np, pose_np):
         """

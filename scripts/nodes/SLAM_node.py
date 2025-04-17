@@ -11,8 +11,8 @@ from tf.transformations import euler_from_quaternion, quaternion_from_euler
 from nav_msgs.msg import Odometry
 from std_msgs.msg import Header
 from sensor_msgs.msg import PointField
-from utils.scan_buffer import ScanBuffer
-
+from scan_buffer import ScanBuffer
+from plot import plot_np_pc, plot_pc  # Assuming this plots the point cloud
 
 class SLAMNode:
     def __init__(self):
@@ -30,15 +30,10 @@ class SLAMNode:
         self.initialized = False
 
         rospy.Subscriber("/slam/cloned_pose_cov", PoseWithCovarianceStamped, self.pose_cb)
-        rospy.Subscriber("/filtered_cloud", PointCloud2, self.cloud_cb)
+        rospy.Subscriber("/final_scan", PointCloud2, self.cloud_cb)
         rospy.Subscriber("/slam/icp_result", Float32MultiArray, self.icp_result_cb)
-
         self.scan_pub_prev = rospy.Publisher("/slam/scan_prev", PointCloud2, queue_size=1)
         self.scan_pub_curr = rospy.Publisher("/slam/scan_curr", PointCloud2, queue_size=1)
-        self.corrected_pose_pub = rospy.Publisher("/slam/corrected_pose", Odometry, queue_size=1)
-
-        self.curr_idx = None
-        self.match_idx = None
 
     def pose_cb(self, msg):
         self.latest_pose = msg.pose.pose
@@ -58,7 +53,7 @@ class SLAMNode:
     def cloud_cb(self, msg):
         if not self.initialized:
             return
-
+        plot_pc(msg, "pc.png")
         scan_np = np.array([p[:3] for p in pc2.read_points(msg, field_names=["x", "y", "z"], skip_nans=True)])
         if len(scan_np) == 0:
             return
@@ -73,6 +68,7 @@ class SLAMNode:
 
         # self.pose_map.append(pose_vec)
         # self.scan_map.append(scan_np)
+        plot_np_pc(self.prev_cloud, "np.png")
         self.scan_buffer.add(scan_np, pose_vec)
 
 
@@ -87,7 +83,7 @@ class SLAMNode:
             ])
 
 
-        if len(self.scan_buffer) > self.max_poses:
+        if len(self.scan_buffer.scans) > self.max_poses:
             self.scan_buffer.pop_oldest()
 
             self.state_vector = np.delete(self.state_vector, [3, 4, 5], axis=0)
@@ -95,7 +91,7 @@ class SLAMNode:
             self.state_cov = np.delete(self.state_cov, [3, 4, 5], axis=1)
 
         # self.curr_idx = len(self.pose_map) - 1
-        self.curr_idx = len(self.scan_buffer) - 1
+        self.curr_idx = len(self.scan_buffer.scans) - 1
         for j in range(self.curr_idx - 1):
             self.match_idx = j
             # self.publish_scans(self.scan_map[j], self.scan_map[self.curr_idx])
@@ -105,6 +101,9 @@ class SLAMNode:
             break  # Only one match per scan
 
     def icp_result_cb(self, msg):
+        print(msg.data)
+        pass
+
         if self.curr_idx is None or self.match_idx is None:
             return
 

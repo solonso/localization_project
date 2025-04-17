@@ -32,3 +32,20 @@ def plot_pc(msg, save_path="snapshot_cloud.png"):
 
     except rospy.ROSException as e:
         rospy.logerr(f"Error while waiting for point cloud message: {e}")
+def plot_np_pc(msg, save_path="snapshot_cloud.png"):
+    try: 
+        points_array = np.array(msg)
+
+        # Plot the x-y projection (top-down)
+        plt.figure(figsize=(8, 6))
+        plt.scatter(points_array[:, 0], points_array[:, 1], s=1, c='blue')
+        plt.xlabel('X [m]')
+        plt.ylabel('Y [m]')
+        plt.title('2D X-Y Projection of Octomap Point Cloud')
+        plt.axis('equal')
+        # plt.grid(True)
+        plt.savefig(save_path)
+        rospy.loginfo(f"Saved 2D map to {save_path}")
+
+    except rospy.ROSException as e:
+        rospy.logerr(f"Error while waiting for point cloud message: {e}")
