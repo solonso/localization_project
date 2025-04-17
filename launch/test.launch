@@ -27,7 +27,10 @@
   <node name="visualization" pkg="localization_project" type="visualize_node.py" output="screen"/>
 
   <!-- Scan node -->
-  <!-- <node name="scan" pkg="localization_project" type="scan_node.py" output="screen"/> -->
+  <!-- <node name="scan" pkg="localization_project" type="scan_node.py" output="screen">
+    <param name="stitch_time" value="3" />
+    <param name="scan_interval" value="20" />
+  </node> -->
 
   <!-- Octomap for Pointcloud -->
 
