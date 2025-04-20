@@ -81,16 +81,16 @@ class Explorer:
 
     def start_scan(self):
         self.reset_octomap()
-        rospy.sleep(1.0)
+        rospy.sleep(0.5)
         rospy.set_param("scan_mode", True)
         rospy.loginfo("Scan mode enabled.")
 
     def stop_scan(self):
         rospy.set_param("scan_mode", False)
         rospy.loginfo("Scan mode disabled.")
-        rospy.sleep(5)
+        # rospy.sleep(5)
         self.reset_octomap()
-        rospy.sleep(5)
+        rospy.sleep(0.5)
 
     def conti_scan(self, event):
         self.start_scan()
