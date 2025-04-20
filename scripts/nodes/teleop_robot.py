@@ -5,6 +5,7 @@ import sys
 import tty
 import termios
 from geometry_msgs.msg import Twist
+from std_msgs.msg import Bool
 import time
 
 class TeleopRobot:
@@ -15,6 +16,7 @@ class TeleopRobot:
         self.linear_speed = 0.2
         self.angular_speed = 1.0
         self.turn_duration = 1.0  # seconds for in-place rotation before moving forward
+        self.scan_pub = rospy.Publisher("/teleop_scan", Bool, queue_size=1)
 
     def get_key(self):
         fd = sys.stdin.fileno()
@@ -72,7 +74,12 @@ class TeleopRobot:
             elif key == '\x1b[C':    # → turn right + forward
                 self.publish_twist(0.0, -self.angular_speed, duration=self.turn_duration)
                 self.publish_twist(self.linear_speed, 0.0)
+            elif key == 'space':
+                self.stop()
             elif key == 's':
+                self.stop()  
+                rospy.set_param("scan_interval",1)
+                self.scan_pub.publish(Bool(data=True)) 
                 self.stop()
             elif key == '+':
                 self.linear_speed += 0.05

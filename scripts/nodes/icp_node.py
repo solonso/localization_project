@@ -46,7 +46,7 @@ class ICPNode:
             return
 
         plot_two_np_pcs(current_pc=self.curr_cloud, old_pc=self.prev_cloud)
-
+        
         displacement, error, aligned_np = self.run_icp(self.curr_cloud, self.prev_cloud)
 
         rospy.loginfo("ICP displacement: dx=%.3f dy=%.3f dtheta=%.3f RMSE=%.4f",
@@ -56,10 +56,13 @@ class ICPNode:
             rospy.logwarn("ICP error above threshold: %.3f", error)
             return
 
-        self.publish_result(displacement, self.icp_covariance)
+        # self.publish_result(displacement, self.icp_covariance)
+        rospy.loginfo("Publishing Cloud\n")
+        plot_two_np_pcs(current_pc=aligned_np, old_pc=self.prev_cloud)
         self.publish_cloud(aligned_np)
 
     def run_icp(self, A_np, B_np):
+        rospy.loginfo("Running ICP,,,,\n")
         source = o3d.geometry.PointCloud()
         target = o3d.geometry.PointCloud()
         source.points = o3d.utility.Vector3dVector(A_np)

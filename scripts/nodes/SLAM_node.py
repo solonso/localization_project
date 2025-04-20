@@ -157,7 +157,7 @@ class SLAMNode:
             return pc2.create_cloud(header, fields, data)
 
         self.scan_pub_prev.publish(make_cloud(scan1.tolist()))
-        self.scan_pub_curr.publish(make_cloud(scan2.tolist()))
+        self.scan_pub_curr.publish(make_cloud(scan2.tolist())) #do icp also
 
     def publish_corrected_pose(self):
         pose_msg = Odometry()

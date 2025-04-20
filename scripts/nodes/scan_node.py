@@ -29,11 +29,20 @@ class Explorer:
         self.octomap_sub = rospy.Subscriber("/octomap_point_cloud_centers", PointCloud2, self.octomap_cb, queue_size=1)
         self.stitched_pc = None
         self.final_scan = rospy.Publisher("/final_scan", PointCloud2, queue_size=1)
-        
+
+        # scan only on demand
+        rospy.Subscriber("/teleop_scan", Bool, self.scan_trigger_cb)
+
+    def scan_trigger_cb(self, msg):
+        if msg.data:
+            # Fire off one full scan
+            rospy.loginfo("Teleop scan msg received")
+            self.start_scan()
+            self.rotate_in_place()
+            self.stop_scan()
 
     def octomap_cb(self, msg):
         self.stitched_pc = msg
-        
 
     def cloud_cb(self, msg):
         if rospy.get_param("scan_mode"):
@@ -46,7 +55,7 @@ class Explorer:
              
 
     def rotate_in_place(self):
-        angular_speed = rospy.get_param("~scan_speed", 0.3)  # rad/s
+        angular_speed = rospy.get_param("~scan_speed", -0.3)  # rad/s
         rospy.loginfo("Explorer: Starting 360° rotation for scanning.")
         
         rotation_time = 2 * np.pi / abs(angular_speed)
@@ -71,9 +80,10 @@ class Explorer:
         rospy.loginfo("Explorer: Scan rotation complete.")
 
     def start_scan(self):
+        self.reset_octomap()
+        rospy.sleep(1.0)
         rospy.set_param("scan_mode", True)
         rospy.loginfo("Scan mode enabled.")
-        self.reset_octomap()
 
     def stop_scan(self):
         rospy.set_param("scan_mode", False)
@@ -106,7 +116,8 @@ if __name__ == "__main__":
     explorer = Explorer()
     explorer.reset_octomap()
 
-    rospy.Timer(rospy.Duration(explorer.scan_interval), explorer.conti_scan)
+    if not rospy.get_param("~teleop", False):
+        rospy.Timer(rospy.Duration(explorer.scan_interval), explorer.conti_scan)
 
     try:
         rospy.spin()
