@@ -38,10 +38,10 @@
     </node>
 
     <!-- ICP Node -->
-    <!-- <node name="icp_node" pkg="localization_project" type="icp_node.py" output="screen">
-        <param name="registration_thresh" value="0.1" />
+    <node name="icp_node" pkg="localization_project" type="icp_node.py" output="screen">
+        <param name="registration_thresh" value="0.7" />
         <param name="icp_covariance" value="[0.05, 0.05, 0.02]" />
-    </node> -->
+    </node>
 
     
 </launch>

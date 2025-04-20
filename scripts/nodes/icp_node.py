@@ -28,7 +28,7 @@ class ICPNode:
         self.curr_cloud = None
 
         self.icp_covariance = rospy.get_param("~icp_covariance", [0.05, 0.05, 0.02])
-        self.registration_thresh = rospy.get_param("~registration_thresh", 0.2)
+        self.registration_thresh = rospy.get_param("~registration_thresh", 0.7)
 
         rospy.Subscriber("/slam/scan_prev", PointCloud2, self.prev_cb)
         rospy.Subscriber("/slam/scan_curr", PointCloud2, self.curr_cb)
@@ -47,13 +47,13 @@ class ICPNode:
 
         plot_two_np_pcs(current_pc=self.curr_cloud, old_pc=self.prev_cloud)
         
-        displacement, error, aligned_np = self.run_icp(self.curr_cloud, self.prev_cloud)
+        displacement, fitness, aligned_np = self.run_icp(self.curr_cloud, self.prev_cloud)
 
-        rospy.loginfo("ICP displacement: dx=%.3f dy=%.3f dtheta=%.3f RMSE=%.4f",
-                      displacement[0], displacement[1], displacement[2], error)
+        rospy.loginfo("ICP displacement: dx=%.3f dy=%.3f dtheta=%.3f fitness=%.4f",
+                      displacement[0], displacement[1], displacement[2], fitness)
 
-        if error >= self.registration_thresh:
-            rospy.logwarn("ICP error above threshold: %.3f", error)
+        if fitness < self.registration_thresh:
+            rospy.logwarn("ICP fitness less than threshold threshold {self.registration_thresh}: %.3f", fitness)
             return
 
         # self.publish_result(displacement, self.icp_covariance)
@@ -68,11 +68,15 @@ class ICPNode:
         source.points = o3d.utility.Vector3dVector(A_np)
         target.points = o3d.utility.Vector3dVector(B_np)
 
+        criteria = o3d.pipelines.registration.ICPConvergenceCriteria(
+        max_iteration=50, relative_fitness=1e-6, relative_rmse=1e-6
+    )
         reg = o3d.pipelines.registration.registration_icp(
-            source, target, self.registration_thresh,
-            np.identity(4),
-            o3d.pipelines.registration.TransformationEstimationPointToPoint()
+            source, target, self.registration_thresh, np.identity(4),
+            o3d.pipelines.registration.TransformationEstimationPointToPoint(),
+            criteria
         )
+        rospy.loginfo(f"ICP Fitness: {reg.fitness:.4f}, fitness: {reg.inlier_rmse:.4f}")
 
         T = reg.transformation
         dx, dy = T[0, 3], T[1, 3]
@@ -81,7 +85,7 @@ class ICPNode:
         aligned = source.transform(T)  # modifies in place
         aligned_np = np.asarray(aligned.points)
 
-        return (dx, dy, theta), reg.inlier_rmse, aligned_np
+        return (dx, dy, theta), reg.fitness, aligned_np
 
     def convert_pc2_to_np(self, msg):
         return np.array([p[:3] for p in pc2.read_points(msg, field_names=["x", "y", "z"], skip_nans=True)])
