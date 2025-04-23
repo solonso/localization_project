@@ -17,7 +17,7 @@ def callback(msg):
             msg.pose.pose.orientation.w,
         ),
         rospy.Time.now(),
-        "/turtlebot/base_link",
+        "/turtlebot/kobuki/base_footprint",
         "/world_ned",
     )
 

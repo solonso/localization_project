@@ -1,6 +1,7 @@
 <launch>
     <!-- Basic robot and sensor config -->
-    <include file="$(find localization_project)/launch/basic.launch" />
+    <include file="$(find localization_project)/launch/basic.launch" /> 
+    <!-- turtlebot_arm -->
 
     <!-- IMU node -->
     <node name="imu_node" pkg="localization_project" type="imu_node.py" output="screen" />

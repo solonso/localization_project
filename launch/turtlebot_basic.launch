@@ -25,7 +25,7 @@
         
 
         <!-- Load robot description -->
-        <param name="robot_description" command="$(find xacro)/xacro '$(find localization_project)/urdf/kobuki_standalone.urdf.xacro'"/>
+        <param name="robot_description" command="$(find xacro)/xacro '$(find kobuki_description)/urdf/kobuki_standalone.urdf.xacro'"/>
         <node name="robot_state_publisher" pkg="robot_state_publisher" type="robot_state_publisher"/>
 
         <!-- Run Diff Drive Controller -->

@@ -47,7 +47,7 @@ class ICPNode:
 
         plot_two_np_pcs(current_pc=self.curr_cloud, old_pc=self.prev_cloud)
         
-        displacement, fitness, aligned_np = self.run_icp(self.curr_cloud, self.prev_cloud)
+        displacement, fitness, aligned_np = self.run_icp(self.curr_cloud, self.prev_cloud) #src #trg 
 
         rospy.loginfo("ICP displacement: dx=%.3f dy=%.3f dtheta=%.3f fitness=%.4f",
                       displacement[0], displacement[1], displacement[2], fitness)
