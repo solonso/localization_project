@@ -56,7 +56,7 @@ class ICPNode:
             rospy.logwarn("ICP fitness less than threshold threshold {self.registration_thresh}: %.3f", fitness)
             return
 
-        # self.publish_result(displacement, self.icp_covariance)
+        self.publish_result(displacement, self.icp_covariance)
         rospy.loginfo("Publishing Cloud\n")
         plot_two_np_pcs(current_pc=aligned_np, old_pc=self.prev_cloud)
         self.publish_cloud(aligned_np)
@@ -76,7 +76,7 @@ class ICPNode:
             o3d.pipelines.registration.TransformationEstimationPointToPoint(),
             criteria
         )
-        rospy.loginfo(f"ICP Fitness: {reg.fitness:.4f}, fitness: {reg.inlier_rmse:.4f}")
+        rospy.loginfo(f"ICP Fitness: {reg.fitness:.4f}, RMSE: {reg.inlier_rmse:.4f}")
 
         T = reg.transformation
         dx, dy = T[0, 3], T[1, 3]
@@ -92,7 +92,7 @@ class ICPNode:
 
     def publish_result(self, displacement, Rk_diag):
         msg = Float32MultiArray()
-        msg.data = list(displacement) + list(Rk_diag)
+        msg.data = list(displacement) + list(eval(Rk_diag))
         self.icp_result_pub.publish(msg)
 
     def publish_cloud(self, cloud_np):
