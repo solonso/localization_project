@@ -20,7 +20,7 @@ class PoseManager:
         self.state_cov = None
 
         self.clone_pub = rospy.Publisher('/slam/cloned_pose_cov', PoseWithCovarianceStamped, queue_size=10)
-        rospy.Subscriber('/current_pose_cov', PoseWithCovarianceStamped, self.pose_callback)
+        rospy.Subscriber('/current_pose_cov', PoseWithCovarianceStamped, self.pose_callback)   # prediction
 
         rospy.loginfo("PoseManager running with clone interval = %.1f seconds", self.clone_interval)
         rospy.spin()
