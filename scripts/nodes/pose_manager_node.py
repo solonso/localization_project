@@ -17,10 +17,18 @@ class PoseManagerNode:
         self.state = PoseManagerClass()
 
         self.clone_pub = rospy.Publisher('/slam/cloned_pose_cov', PoseWithCovarianceStamped, queue_size=10)
-         
+          
+        rospy.Timer(rospy.Duration(0.5),self.aug_cbk)
+
         # rospy.Subscriber('/current_pose_cov', PoseWithCovarianceStamped, self.pose_callback)
         rospy.loginfo("PoseManager running with clone interval = %.1f seconds", self.clone_interval)
-        rospy.spin()
+    
+
+
+    def aug_cbk(self,event):
+        if self.state.dirty:
+            self.check_state_growth()
+            self.state.dirty = False
 
     def pose_callback(self, msg):
         t_now = rospy.Time.now().to_sec()
@@ -56,11 +64,28 @@ class PoseManagerNode:
 
         self.clone_pub.publish(msg)
         rospy.loginfo("Published cloned pose at (%.2f, %.2f, %.2f)", x, y, theta)
+    
+    def check_state_growth(self):
+        if self.state.state_vector is None:
+            return
+        
+        pose_vec = self.state.state_vector[-3:]
+        cov_dim = self.state.state_cov.shape[0]
+        cov3 = self.state.state_cov[cov_dim-3:cov_dim, cov_dim-3:cov_dim]
+        t_now = rospy.Time.now().to_sec()
+        self.last_clone_time = t_now
+        x, y, theta = pose_vec.flatten()
+        self.publish_pose_vector(x, y, theta, cov3)
+        # self.publish_marker(x, y, theta, color=(1.0, 0.0, 0.0))
+
+        self.state.dirty = False
+
 
 class PoseManagerClass:
     def __init__(self):
         self.state_vector = None
         self.state_cov = None
+        self.dirty = False  # NEW
 
     def get_current_pose_n_cov(self):
         msg = rospy.wait_for_message('/current_pose_cov', PoseWithCovarianceStamped)
@@ -107,7 +132,9 @@ class PoseManagerClass:
                 [self.state_cov, np.zeros((self.state_cov.shape[0], 3))],
                 [np.zeros((3, self.state_cov.shape[1])), cov]
             ])
-            
+          
+        self.dirty = True  # Mark as needing visualization
+
     # def get_vector_msg(self):
     #     msg = PoseWithCovarianceStamped()
     #     msg.header.stamp = rospy.Time.now()
@@ -137,4 +164,6 @@ class PoseManagerClass:
     #     return msg
 
 if __name__ == '__main__':
-    PoseManagerNode()
+    node = PoseManagerNode()
+    rospy.spin()
+    
