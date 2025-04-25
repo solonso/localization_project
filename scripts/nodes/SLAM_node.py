@@ -22,7 +22,7 @@ class SLAMNode:
         self.slam = SLAM(max_poses=rospy.get_param("~max_poses", 11))
 
         # Communication
-        rospy.Subscriber("/slam/cloned_pose_cov", PoseWithCovarianceStamped, self.pose_cb)
+        # rospy.Subscriber("/slam/cloned_pose_cov", PoseWithCovarianceStamped, self.pose_cb)
         rospy.Subscriber("/final_scan", PointCloud2, self.cloud_cb)
         rospy.Subscriber("/slam/icp_result", Float32MultiArray, self.icp_result_cb)
 
@@ -30,8 +30,8 @@ class SLAMNode:
         self.scan_pub_curr = rospy.Publisher("/slam/scan_curr", PointCloud2, queue_size=1)
         self.corrected_pose_pub = rospy.Publisher("/slam/pose_corrected", Odometry, queue_size=1)
 
-    def pose_cb(self, msg):
-        self.slam.update_latest_pose(msg)
+    # def pose_cb(self, msg):
+    #     self.slam.update_latest_pose(msg)
 
     def cloud_cb(self, msg):
         updated = self.slam.handle_scan(msg)

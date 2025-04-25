@@ -1,10 +1,13 @@
+#!/usr/bin/env python3
+
 import rospy
 import numpy as np
 from tf.transformations import euler_from_quaternion
 from sensor_msgs import point_cloud2 as pc2
 from scan_buffer import ScanBuffer
+from pose_manager_node import PoseManagerClass
 
-class SLAM:
+class SLAM(PoseManagerClass):
     def __init__(self, max_poses=11):
         self.max_poses = max_poses
         self.scan_buffer = ScanBuffer(max_scans=max_poses)
@@ -35,39 +38,29 @@ class SLAM:
         self.initialized = True
 
     def handle_scan(self, msg):
-        if not self.initialized:
-            return False
+        # if not self.initialized:
+        #     return False
 
         scan_np = np.array([p[:3] for p in pc2.read_points(msg, field_names=["x", "y", "z"], skip_nans=True)])
         if len(scan_np) == 0:
             return False
 
-        pose_vec = self.get_pose_vec()
+        pose_vec,cov = self.get_current_pose_n_cov()
         self.scan_buffer.add(scan_np, pose_vec)
-        self.augment_state(pose_vec, self.latest_cov)
+        self.augment_state(pose_vec, cov)
         self.trim_state_if_needed()
+        rospy.loginfo(f"Augmented State Vector,xk.Shape:{np.shape(self.state_vector)},Pk_Shape:{np.shape(self.state_cov)}")
         return len(self.scan_buffer.scans) > 1
 
-    def get_pose_vec(self):
-        x = self.latest_pose.position.x
-        y = self.latest_pose.position.y
-        _, _, theta = euler_from_quaternion([
-            self.latest_pose.orientation.x,
-            self.latest_pose.orientation.y,
-            self.latest_pose.orientation.z,
-            self.latest_pose.orientation.w])
-        return np.array([[x], [y], [theta]])
-
-    def augment_state(self, pose_vec, cov):
-        if self.state_vector.shape[0] == 3:
-            self.state_vector = pose_vec
-            self.state_cov = cov
-        else:
-            self.state_vector = np.vstack((self.state_vector, pose_vec))
-            self.state_cov = np.block([
-                [self.state_cov, np.zeros((self.state_cov.shape[0], 3))],
-                [np.zeros((3, self.state_cov.shape[1])), cov]
-            ])
+    # def get_pose_vec(self):
+    #     x = self.latest_pose.position.x
+    #     y = self.latest_pose.position.y
+    #     _, _, theta = euler_from_quaternion([
+    #         self.latest_pose.orientation.x,
+    #         self.latest_pose.orientation.y,
+    #         self.latest_pose.orientation.z,
+    #         self.latest_pose.orientation.w])
+    #     return np.array([[x], [y], [theta]])
 
     def trim_state_if_needed(self):
         if len(self.scan_buffer.scans) > self.max_poses:

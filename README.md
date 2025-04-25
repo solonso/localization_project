@@ -29,6 +29,6 @@ Number of images (no overlap)=87°360°​≈4.14⇒5 images (rounded up)
 
 But this would result in no overlap, which might cause stitching errors or missing data at edges.
 ```
-
+ICP stands for Iterative Closest Point
 ## project structure:
 ![Alt Text](proj_structure.png)

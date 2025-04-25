@@ -63,8 +63,8 @@ class ICPNode:
 
     def run_icp(self, A_np, B_np):
         rospy.loginfo("Running ICP,,,,\n")
-        source = o3d.geometry.PointCloud()
-        target = o3d.geometry.PointCloud()
+        source = o3d.geometry.PointCloud() #new scan
+        target = o3d.geometry.PointCloud() #old scan
         source.points = o3d.utility.Vector3dVector(A_np)
         target.points = o3d.utility.Vector3dVector(B_np)
 
