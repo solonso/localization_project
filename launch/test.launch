@@ -13,11 +13,13 @@
         <param name="use_imu" value="true"/>
         <param name="enable_cloning" value="true"/>
         <param name="scan_mode" value="false"/>
+        <param name="enable_dr" value="false"/>
     </node>
 
     <!-- Pose manager -->
     <node name="pose_manager" pkg="localization_project" type="pose_manager_node.py" output="screen">
         <param name="clone_interval" value="10.0" />
+        <param name="enable_dr" value="false"/> 
     </node>
 
     <!-- Visualization -->

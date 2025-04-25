@@ -14,6 +14,10 @@ from sensor_msgs.msg import PointField
 from scan_buffer import ScanBuffer
 from SLAM_core import SLAM
 
+from geometry_msgs.msg import PoseWithCovarianceStamped
+
+
+
 class SLAMNode:
     def __init__(self):
         rospy.init_node("slam_node")
@@ -29,6 +33,10 @@ class SLAMNode:
         self.scan_pub_prev = rospy.Publisher("/slam/scan_prev", PointCloud2, queue_size=1)
         self.scan_pub_curr = rospy.Publisher("/slam/scan_curr", PointCloud2, queue_size=1)
         self.corrected_pose_pub = rospy.Publisher("/slam/pose_corrected", Odometry, queue_size=1)
+
+        self.pred_pub = rospy.Publisher("/ekf_prediction", PoseWithCovarianceStamped, queue_size=1)
+        rospy.Subscriber("/wheel_vel", Float32MultiArray, self.wheel_cb_prediction)
+
 
     def pose_cb(self, msg):
         self.slam.update_latest_pose(msg)
@@ -74,6 +82,38 @@ class SLAMNode:
         pose_msg.pose.pose.orientation.z = q[2]
         pose_msg.pose.pose.orientation.w = q[3]
         self.corrected_pose_pub.publish(pose_msg)
+
+    def publish_ekf_prediction(self, xk, Pk):
+        msg = PoseWithCovarianceStamped()
+        msg.header.stamp = rospy.Time.now()
+        msg.header.frame_id = "world_ned"
+
+        msg.pose.pose.position.x = xk[0, 0]
+        msg.pose.pose.position.y = xk[1, 0]
+        msg.pose.pose.position.z = 0.0
+        q = quaternion_from_euler(0, 0, xk[2, 0])
+        msg.pose.pose.orientation.x = q[0]
+        msg.pose.pose.orientation.y = q[1]
+        msg.pose.pose.orientation.z = q[2]
+        msg.pose.pose.orientation.w = q[3]
+
+        cov6 = np.zeros((6, 6))
+        cov6[0, 0] = Pk[0, 0]
+        cov6[0, 1] = Pk[0, 1]
+        cov6[1, 0] = Pk[1, 0]
+        cov6[1, 1] = Pk[1, 1]
+        cov6[5, 5] = Pk[2, 2]
+        msg.pose.covariance = cov6.flatten().tolist()
+
+        self.pred_pub.publish(msg)
+    
+    def wheel_cb_prediction(self, msg):
+        wl, wr = msg.data[0], msg.data[1]
+        t = rospy.Time.now().to_sec()
+        xk, Pk = self.slam.predict(wl, wr, t, t)
+        self.publish_ekf_prediction(xk, Pk)
+
+
 
 if __name__ == '__main__':
     SLAMNode()

@@ -124,3 +124,58 @@ class SLAM:
         H[:, 3 * j:3 * j + 3] = -np.eye(3)
         H[:, 3 * i:3 * i + 3] = np.eye(3)
         return H
+
+    #####prediction step#####
+    def predict(self, wl, wr, t_l, t_r):
+        now = max(t_l, t_r)
+        dt = abs(now - getattr(self, 'last_timestamp', now))
+        self.last_timestamp = now
+
+        if not hasattr(self, 'robot_state'):
+            self.robot_state = np.zeros((3, 1))
+            self.state_vector = self.robot_state.copy()
+            self.state_cov = np.eye(3) * 0.1
+
+        x_prev = self.state_vector
+        P_prev = self.state_cov
+        Q = np.diag([0.01**2, 0.01**2])  # motion noise
+
+        theta = x_prev[-1, 0]
+        v = (0.035 / 2.0) * (wl + wr)
+        omega = (0.035 / 0.230) * (wl - wr)
+
+        dx = v * np.cos(theta) * dt
+        dy = v * np.sin(theta) * dt
+        dtheta = omega * dt
+
+        x_robot = x_prev[-3:, :] + np.array([[dx], [dy], [dtheta]])
+        x_pred = x_prev.copy()
+        x_pred[-3:, :] = x_robot
+
+        J_fx = np.array([
+            [1, 0, -v * np.sin(theta) * dt],
+            [0, 1,  v * np.cos(theta) * dt],
+            [0, 0, 1]
+        ])
+
+        J_fw = np.array([
+            [0.035 * np.cos(theta) * dt / 2, 0.035 * np.cos(theta) * dt / 2],
+            [0.035 * np.sin(theta) * dt / 2, 0.035 * np.sin(theta) * dt / 2],
+            [0.035 * dt / 0.230, -0.035 * dt / 0.230]
+        ])
+
+        n = x_prev.shape[0] // 3
+        F1 = np.eye(3 * n)
+        F1[-3:, -3:] = J_fx
+
+        F2 = np.zeros((3 * n, 2))
+        F2[-3:, :] = J_fw
+
+        P_pred = F1 @ P_prev @ F1.T + F2 @ Q @ F2.T
+
+        self.state_vector = x_pred
+        self.state_cov = P_pred
+        self.robot_state = x_robot
+        self.robot_cov = P_pred[-3:, -3:]
+
+        return x_robot, self.robot_cov
