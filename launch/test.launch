@@ -1,7 +1,6 @@
 <launch>
     <!-- Basic robot and sensor config -->
     <include file="$(find localization_project)/launch/basic.launch" /> 
-    <!-- turtlebot_arm -->
 
     <!-- IMU node -->
     <node name="imu_node" pkg="localization_project" type="imu_node.py" output="screen" />
@@ -13,11 +12,13 @@
         <param name="use_imu" value="true"/>
         <param name="enable_cloning" value="true"/>
         <param name="scan_mode" value="false"/>
+        <param name="enable_dr" value="true"/>
     </node>
 
     <!-- Pose manager -->
     <node name="pose_manager" pkg="localization_project" type="pose_manager_node.py" output="screen">
         <param name="clone_interval" value="10.0" />
+        <param name="enable_dr" value="false"/> 
     </node>
 
     <!-- Visualization -->
@@ -26,16 +27,17 @@
     <!-- Octomap -->
     <include file="$(find localization_project)/launch/octomap.launch"/>
 
-    <!-- Scan + Stitch Node -->
+    <!-- Scan Node -->
     <node name="scan_node" pkg="localization_project" type="scan_node.py" output="screen">
         <param name="scan_interval" value="20" />
         <param name="stitch_time" value="2.5" />
         <param name="teleop" value="true"/>
     </node>
 
-    <!-- SLAM Core Node -->
+    <!-- SLAM Node -->
     <node name="slam_node" pkg="localization_project" type="SLAM_node.py" output="screen">
         <param name="max_poses" value="11" />
+        <param name="use_imu" value="true" />
     </node>
 
     <!-- ICP Node -->
@@ -43,7 +45,4 @@
         <param name="registration_thresh" value="0.7" />
         <param name="icp_covariance" value="[0.05, 0.05, 0.02]" />
     </node>
-
-    
 </launch>
-
