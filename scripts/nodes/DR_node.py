@@ -60,9 +60,7 @@ class DeadReckoning:
         rospy.Subscriber('/turtlebot/joint_states', JointState, self.joint_state_cb)
         rospy.Subscriber('/imu_yaw', Float64, self.fused_yaw_cb)
 
-        #enable visualization of covariance ellipse
-        self.enable_vis_covar = rospy.get_param("~enable_covar_vis", True)
-
+        
     def fused_yaw_cb(self, msg):
         if self.use_imu:
             self.theta = msg.data
@@ -143,8 +141,8 @@ class DeadReckoning:
         pose_cov_msg.header.frame_id = 'world_ned'
         pose_cov_msg.pose.pose = odom.pose.pose
         pose_cov_msg.pose.covariance = odom.pose.covariance
-        if self.enable_vis_covar:
-            self.pose_cov_pub.publish(pose_cov_msg)
+        
+        self.pose_cov_pub.publish(pose_cov_msg)
 
 
     def move_in_circle(self):

@@ -39,6 +39,9 @@ class Visualizer:
         self.clone_pub = rospy.Publisher('/slam/cloned_pose_marker', MarkerArray, queue_size=10)
         self.cov_pub = rospy.Publisher('/slam/cloned_cov_ellipse', MarkerArray, queue_size=10)
         rospy.Subscriber('/current_pose_cov', PoseWithCovarianceStamped, self.pose_callback)
+        #enable visualization of covariance ellipse for DeadReckoning
+        self.enable_vis_covar = rospy.get_param("~enable_covar_vis", True)
+
         self.last_clone_time = rospy.Time.now().to_sec()
         self.clone_interval = rospy.get_param("~vis_cov_interval", 10.0)
         ############
@@ -51,6 +54,8 @@ class Visualizer:
         #################
 
     def pose_callback(self, msg):
+        if not self.enable_vis_covar:
+            return
         t_now = rospy.Time.now().to_sec()
         if t_now - self.last_clone_time < self.clone_interval:
             return
