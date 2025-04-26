@@ -41,7 +41,6 @@ class Visualizer:
         rospy.Subscriber('/current_pose_cov', PoseWithCovarianceStamped, self.pose_callback)
         self.last_clone_time = rospy.Time.now().to_sec()
         self.clone_interval = rospy.get_param("~vis_cov_interval", 10.0)
-        
         ############
 
         ##########

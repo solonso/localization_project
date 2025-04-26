@@ -11,7 +11,7 @@
         <param name="wheel_radius" value="0.033"/>
         <param name="wheel_base" value="0.230"/>
         <param name="use_imu" value="true"/>
-        <param name="enable_cloning" value="true"/>
+        <param name="enable_covar_vis" value="true"/>
         <param name="scan_mode" value="false"/>
     </node>
 
@@ -21,7 +21,7 @@
 
     <!-- Visualization -->
     <node name="visualization" pkg="localization_project" type="visualize_node.py" output="screen">
-    <param name="vis_cov_interval" value="10.0" />
+    <param name="vis_cov_interval" value="1.0" />
     </node>
     <!-- Octomap -->
     <include file="$(find localization_project)/launch/octomap.launch"/>

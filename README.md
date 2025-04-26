@@ -29,6 +29,23 @@ Number of images (no overlap)=87°360°​≈4.14⇒5 images (rounded up)
 
 But this would result in no overlap, which might cause stitching errors or missing data at edges.
 ```
+
+## DEAD RECKONING
+To run DR_node with visualization:
+1) Make sure SLAM_node is inactive in launch file.
+2) set following params in test.launch:
+```bash
+for DR_node:
+    <param name="enable_covar_vis" value="true"/>
+for Visualization Node: 
+    <param name="vis_cov_interval" value="1.0" />
+```
+
+
 ICP stands for Iterative Closest Point
+
+
+
 ## project structure:
 ![Alt Text](proj_structure.png)
+

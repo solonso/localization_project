@@ -29,7 +29,7 @@ class SLAMNode:
         self.scan_pub_prev = rospy.Publisher("/slam/scan_prev", PointCloud2, queue_size=1)
         self.scan_pub_curr = rospy.Publisher("/slam/scan_curr", PointCloud2, queue_size=1)
         self.corrected_pose_pub = rospy.Publisher("/slam/pose_corrected", Odometry, queue_size=1)
-        self.vis_aug_cov = rospy.Publisher("/aug_covar",PoseWithCovarianceStamped, queue_size=1)
+        self.vis_aug_cov = rospy.Publisher("/current_pose_cov",PoseWithCovarianceStamped, queue_size=1)
        
     # def pose_cb(self, msg):
     #     self.slam.update_latest_pose(msg)
@@ -101,6 +101,7 @@ class SLAMNode:
         pose_cov_msg.pose.pose.orientation.w = q[3]
         pose_cov_msg.pose.covariance = pose_cov.flatten().tolist()
 
+         
         self.vis_aug_cov.publish(pose_cov_msg)
 
 
