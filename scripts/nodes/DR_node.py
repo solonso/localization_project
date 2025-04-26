@@ -36,6 +36,10 @@ class DeadReckoning:
         self.wheel_base = rospy.get_param("~wheel_base", 0.23)
         self.use_imu = rospy.get_param("~use_imu", True)
 
+        self.enable_dr = rospy.get_param("~enable_dr", True)
+        rospy.loginfo("DR_node publishing enabled: %s", self.enable_dr)
+
+
         # Publishers
         self.odom_pub = rospy.Publisher('turtlebot/kobuki/base_footprint', Odometry, queue_size=10)
         self.tf_broadcaster = tf2_ros.TransformBroadcaster()
@@ -116,7 +120,8 @@ class DeadReckoning:
         twist_cov[5, 5] = 0.03
         odom.twist.covariance = twist_cov.flatten().tolist()
 
-        self.odom_pub.publish(odom)
+        if self.enable_dr:
+            self.odom_pub.publish(odom)
 
         tf_msg = TransformStamped()
         tf_msg.header.stamp = t
@@ -132,7 +137,8 @@ class DeadReckoning:
         tf_msg.transform.rotation.z = q[2]
         tf_msg.transform.rotation.w = q[3]
 
-        self.tf_broadcaster.sendTransform(tf_msg)
+        if self.enable_dr:
+            self.tf_broadcaster.sendTransform(tf_msg)
 
         # Publish pose covariance
         pose_cov_msg = PoseWithCovarianceStamped()
@@ -140,7 +146,9 @@ class DeadReckoning:
         pose_cov_msg.header.frame_id = 'world_ned'
         pose_cov_msg.pose.pose = odom.pose.pose
         pose_cov_msg.pose.covariance = odom.pose.covariance
-        self.pose_cov_pub.publish(pose_cov_msg)
+        
+        if self.enable_dr:
+            self.pose_cov_pub.publish(pose_cov_msg)
 
 
     def move_in_circle(self):

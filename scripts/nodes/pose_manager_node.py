@@ -13,6 +13,8 @@ class PoseManager:
     def __init__(self):
         rospy.init_node('pose_manager_node')
 
+        self.use_dr = rospy.get_param("~enable_dr", True)  #
+
         self.clone_interval = rospy.get_param("~clone_interval", 10.0)
         self.last_clone_time = rospy.Time.now().to_sec()
 
@@ -20,10 +22,24 @@ class PoseManager:
         self.state_cov = None
 
         self.clone_pub = rospy.Publisher('/slam/cloned_pose_cov', PoseWithCovarianceStamped, queue_size=10)
-        rospy.Subscriber('/current_pose_cov', PoseWithCovarianceStamped, self.pose_callback)   # prediction
+        
+         # Subscribers
+        rospy.Subscriber('/current_pose_cov', PoseWithCovarianceStamped, self.dr_pose_callback)
+        rospy.Subscriber('/ekf_prediction', PoseWithCovarianceStamped, self.ekf_pose_callback)
 
         rospy.loginfo("PoseManager running with clone interval = %.1f seconds", self.clone_interval)
+        rospy.loginfo("PoseManager using DR poses: %s", self.use_dr)
+
         rospy.spin()
+
+    def dr_pose_callback(self, msg):
+        if not self.use_dr:
+            rospy.loginfo_throttle(5.0, "Ignoring DR pose (enable_dr is False)")
+            return
+        self.pose_callback(msg)
+
+    def ekf_pose_callback(self, msg):
+        self.pose_callback(msg)
 
     def pose_callback(self, msg):
         t_now = rospy.Time.now().to_sec()
@@ -50,6 +66,10 @@ class PoseManager:
                 [self.state_cov, np.zeros((self.state_cov.shape[0], 3))],
                 [np.zeros((3, self.state_cov.shape[1])), cov3]
             ])
+        
+        # Publish the cloned pose
+        n_poses = self.state_vector.shape[0] // 3
+        rospy.loginfo("PoseManager: State vector now has %d poses.", n_poses)
 
         cloned_msg = PoseWithCovarianceStamped()
         cloned_msg.header.stamp = rospy.Time.now()
