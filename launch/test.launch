@@ -21,7 +21,7 @@
     <!-- Visualization -->
     <node name="visualization" pkg="localization_project" type="visualize_node.py" output="screen">
     <param name="enable_covar_vis" value="true"/>
-    <param name="vis_cov_interval" value="1.0" />
+    <param name="vis_cov_interval" value="10.0" />
     </node>
     <!-- Octomap -->
     <include file="$(find localization_project)/launch/octomap.launch"/>
@@ -34,9 +34,9 @@
     </node>
 
     <!-- SLAM Core Node -->
-    <!-- <node name="slam_node" pkg="localization_project" type="SLAM_node.py" output="screen">
+    <node name="slam_node" pkg="localization_project" type="SLAM_node.py" output="screen">
         <param name="max_poses" value="11" />
-    </node> -->
+    </node>
 
     <!-- ICP Node -->
     <node name="icp_node" pkg="localization_project" type="icp_node.py" output="screen">

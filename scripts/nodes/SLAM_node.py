@@ -29,7 +29,7 @@ class SLAMNode:
         self.scan_pub_prev = rospy.Publisher("/slam/scan_prev", PointCloud2, queue_size=1)
         self.scan_pub_curr = rospy.Publisher("/slam/scan_curr", PointCloud2, queue_size=1)
         self.corrected_pose_pub = rospy.Publisher("/slam/pose_corrected", Odometry, queue_size=1)
-        self.vis_aug_cov = rospy.Publisher("/current_pose_cov",PoseWithCovarianceStamped, queue_size=1)
+        self.vis_aug_cov = rospy.Publisher("/scan_pose_cov",PoseWithCovarianceStamped, queue_size=1)
        
     # def pose_cb(self, msg):
     #     self.slam.update_latest_pose(msg)
@@ -79,7 +79,8 @@ class SLAMNode:
         self.corrected_pose_pub.publish(pose_msg)
 
     def publish_pose_with_cov(self, pose, cov):
-        t = rospy.Time.now().to_sec()
+        t = rospy.Time.now()
+
 
         q = quaternion_from_euler(0, 0, pose[2])  # theta from pose
 

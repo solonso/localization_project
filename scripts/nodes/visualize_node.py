@@ -38,12 +38,16 @@ class Visualizer:
         self.clone_id = 0
         self.clone_pub = rospy.Publisher('/slam/cloned_pose_marker', MarkerArray, queue_size=10)
         self.cov_pub = rospy.Publisher('/slam/cloned_cov_ellipse', MarkerArray, queue_size=10)
-        rospy.Subscriber('/current_pose_cov', PoseWithCovarianceStamped, self.pose_callback)
+        rospy.Subscriber('/current_pose_cov', PoseWithCovarianceStamped, self.DR_cbk)
+        rospy.Subscriber('/scan_pose_cov', PoseWithCovarianceStamped, self.SLAM_scan_cbk)
         #enable visualization of covariance ellipse for DeadReckoning
         self.enable_vis_covar = rospy.get_param("~enable_covar_vis", True)
 
         self.last_clone_time = rospy.Time.now().to_sec()
-        self.clone_interval = rospy.get_param("~vis_cov_interval", 10.0)
+        self.clone_interval = rospy.get_param("~vis_cov_interval", 30.0)
+        self.clone_markers = []  # inside __init__
+        self.cov_markers = []    # inside __init__
+
         ############
 
         ##########
@@ -53,14 +57,34 @@ class Visualizer:
         self.icp_id = 0
         #################
 
-    def pose_callback(self, msg):
+    def SLAM_scan_cbk(self,msg):
+        pose_data = self.pose_callback(msg)
+        if pose_data is None:
+            return  # skip if pose_callback decided not to clone
+
+        x, y, theta, cov3 = pose_data
+        msg = self.publish_pose_vector(x, y, theta, cov3)
+        self.clone_callback(msg,ColorRGBA(1.0, 0.0, 0.0, 0.7))
+
+    def DR_cbk(self, msg):
         if not self.enable_vis_covar:
             return
         t_now = rospy.Time.now().to_sec()
         if t_now - self.last_clone_time < self.clone_interval:
             return
-
+        
         self.last_clone_time = t_now
+        pose_data = self.pose_callback(msg)
+        if pose_data is None:
+            return  # skip if pose_callback decided not to clone
+
+        x, y, theta, cov3 = pose_data
+        msg = self.publish_pose_vector(x, y, theta, cov3)
+        self.clone_callback(msg)
+
+
+    def pose_callback(self, msg):
+        
         x = msg.pose.pose.position.x
         y = msg.pose.pose.position.y
         q = msg.pose.pose.orientation
@@ -69,8 +93,8 @@ class Visualizer:
 
         full_cov = np.array(msg.pose.covariance).reshape(6, 6)
         cov3 = full_cov[np.ix_([0, 1, 5], [0, 1, 5])]
-
-        self.publish_pose_vector(x, y, theta, cov3)
+        return x, y, theta, cov3
+        
         
     def publish_pose_vector(self, x, y, theta, cov3):
         msg = PoseWithCovarianceStamped()
@@ -93,10 +117,9 @@ class Visualizer:
         cov6[5, 5] = cov3[2, 2]
         msg.pose.covariance = cov6.flatten().tolist()
 
-        self.clone_callback(msg)
         # self.clone_pub.publish(msg)
         rospy.loginfo("Published cloned pose at (%.2f, %.2f, %.2f)", x, y, theta)
-
+        return msg
     
     def odom_callback(self, msg):
         pose = PoseStamped()
@@ -222,7 +245,7 @@ class Visualizer:
         # Increment the drop marker id for uniqueness.
         self.drop_marker_id += 1
     
-    def clone_callback(self, msg):
+    def clone_callback(self, msg,color=ColorRGBA(0.2, 0.8, 0.2, 0.3)):
         x = msg.pose.pose.position.x
         y = msg.pose.pose.position.y
         q = msg.pose.pose.orientation
@@ -264,7 +287,7 @@ class Visualizer:
         ell.action = Marker.ADD
         ell.pose.position.x = x
         ell.pose.position.y = y
-        ell.pose.position.z = 0.01
+        ell.pose.position.z = 0.001
         ell.pose.orientation.x = q_cov[0]
         ell.pose.orientation.y = q_cov[1]
         ell.pose.orientation.z = q_cov[2]
@@ -272,7 +295,7 @@ class Visualizer:
         ell.scale.x = a
         ell.scale.y = b
         ell.scale.z = 0.01
-        ell.color = ColorRGBA(0.2, 0.8, 0.2, 0.6)
+        ell.color = color 
 
         self.clone_pub.publish(MarkerArray(markers=[marker]))
         self.cov_pub.publish(MarkerArray(markers=[ell]))
