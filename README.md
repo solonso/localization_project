@@ -35,9 +35,9 @@ To run DR_node with visualization:
 1) Make sure SLAM_node is inactive in launch file.
 2) set following params in test.launch:
 ```bash
-for DR_node:
-    <param name="enable_covar_vis" value="true"/>
+ 
 for Visualization Node: 
+    <param name="enable_covar_vis" value="true"/>
     <param name="vis_cov_interval" value="1.0" />
 ```
 
