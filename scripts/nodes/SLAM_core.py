@@ -48,9 +48,10 @@ class SLAM(PoseManagerClass):
         pose_vec,cov = self.get_current_pose_n_cov()
         self.scan_buffer.add(scan_np, pose_vec)
         self.augment_state(pose_vec, cov)
+        x,y,theta = pose_vec.flatten() 
         self.trim_state_if_needed()
         rospy.loginfo(f"Augmented State Vector,xk.Shape:{np.shape(self.state_vector)},Pk_Shape:{np.shape(self.state_cov)}")
-        return len(self.scan_buffer.scans) > 1
+        return len(self.scan_buffer.scans) > 1, [x, y, theta, cov]
 
     # def get_pose_vec(self):
     #     x = self.latest_pose.position.x

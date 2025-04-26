@@ -7,6 +7,7 @@ from geometry_msgs.msg import PoseStamped, Point
 from visualization_msgs.msg import Marker, MarkerArray
 from std_msgs.msg import ColorRGBA
 from geometry_msgs.msg import PoseWithCovarianceStamped
+from tf.transformations import euler_from_quaternion, quaternion_from_euler
 import tf
 import numpy as np
 
@@ -33,10 +34,14 @@ class Visualizer:
         self.triangle_drop_interval = rospy.Duration(3.0)  # 1 second
 
         ################
-        rospy.Subscriber('/slam/cloned_pose_cov', PoseWithCovarianceStamped, self.clone_callback)
+        # rospy.Subscriber('/slam/cloned_pose_cov', PoseWithCovarianceStamped, self.clone_callback)
         self.clone_id = 0
         self.clone_pub = rospy.Publisher('/slam/cloned_pose_marker', MarkerArray, queue_size=10)
         self.cov_pub = rospy.Publisher('/slam/cloned_cov_ellipse', MarkerArray, queue_size=10)
+        rospy.Subscriber('/current_pose_cov', PoseWithCovarianceStamped, self.pose_callback)
+        self.last_clone_time = rospy.Time.now().to_sec()
+        self.clone_interval = rospy.get_param("~vis_cov_interval", 10.0)
+        
         ############
 
         ##########
@@ -46,6 +51,47 @@ class Visualizer:
         self.icp_id = 0
         #################
 
+    def pose_callback(self, msg):
+        t_now = rospy.Time.now().to_sec()
+        if t_now - self.last_clone_time < self.clone_interval:
+            return
+
+        self.last_clone_time = t_now
+        x = msg.pose.pose.position.x
+        y = msg.pose.pose.position.y
+        q = msg.pose.pose.orientation
+        _, _, theta = euler_from_quaternion([q.x, q.y, q.z, q.w])
+        pose_vec = np.array([[x], [y], [theta]])
+
+        full_cov = np.array(msg.pose.covariance).reshape(6, 6)
+        cov3 = full_cov[np.ix_([0, 1, 5], [0, 1, 5])]
+
+        self.publish_pose_vector(x, y, theta, cov3)
+        
+    def publish_pose_vector(self, x, y, theta, cov3):
+        msg = PoseWithCovarianceStamped()
+        msg.header.stamp = rospy.Time.now()
+        msg.header.frame_id = "world_ned"
+        msg.pose.pose.position.x = x
+        msg.pose.pose.position.y = y
+        msg.pose.pose.position.z = 0.0
+        q = quaternion_from_euler(0, 0, theta)
+        msg.pose.pose.orientation.x = q[0]
+        msg.pose.pose.orientation.y = q[1]
+        msg.pose.pose.orientation.z = q[2]
+        msg.pose.pose.orientation.w = q[3]
+
+        cov6 = np.zeros((6, 6))
+        cov6[0, 0] = cov3[0, 0]
+        cov6[0, 1] = cov3[0, 1]
+        cov6[1, 0] = cov3[1, 0]
+        cov6[1, 1] = cov3[1, 1]
+        cov6[5, 5] = cov3[2, 2]
+        msg.pose.covariance = cov6.flatten().tolist()
+
+        self.clone_callback(msg)
+        # self.clone_pub.publish(msg)
+        rospy.loginfo("Published cloned pose at (%.2f, %.2f, %.2f)", x, y, theta)
 
     
     def odom_callback(self, msg):

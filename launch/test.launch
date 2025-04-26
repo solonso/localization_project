@@ -17,12 +17,12 @@
 
     <!-- Pose manager -->
     <node name="pose_manager" pkg="localization_project" type="pose_manager_node.py" output="screen">
-        <param name="clone_interval" value="10.0" />
     </node>
 
     <!-- Visualization -->
-    <node name="visualization" pkg="localization_project" type="visualize_node.py" output="screen"/>
-
+    <node name="visualization" pkg="localization_project" type="visualize_node.py" output="screen">
+    <param name="vis_cov_interval" value="10.0" />
+    </node>
     <!-- Octomap -->
     <include file="$(find localization_project)/launch/octomap.launch"/>
 

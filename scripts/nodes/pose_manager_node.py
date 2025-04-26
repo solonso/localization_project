@@ -7,81 +7,81 @@ from tf.transformations import euler_from_quaternion, quaternion_from_euler
 
 
 
-class PoseManagerNode:
-    def __init__(self):
-        rospy.init_node('pose_manager_node')
+# class PoseManagerNode:
+#     def __init__(self):
+#         rospy.init_node('pose_manager_node')
 
-        self.clone_interval = rospy.get_param("~clone_interval", 10.0)
-        self.last_clone_time = rospy.Time.now().to_sec()
+#         self.clone_interval = rospy.get_param("~clone_interval", 10.0)
+#         self.last_clone_time = rospy.Time.now().to_sec()
 
-        self.state = PoseManagerClass()
+#         self.state = PoseManagerClass()
 
-        self.clone_pub = rospy.Publisher('/slam/cloned_pose_cov', PoseWithCovarianceStamped, queue_size=10)
-          
-        rospy.Timer(rospy.Duration(0.5),self.aug_cbk)
+        # self.clone_pub = rospy.Publisher('/slam/cloned_pose_cov', PoseWithCovarianceStamped, queue_size=10)
+        
+        # rospy.Subscriber('/aug_covar',PoseWithCovarianceStamped, self.aug_cbk)
+       
 
         # rospy.Subscriber('/current_pose_cov', PoseWithCovarianceStamped, self.pose_callback)
-        rospy.loginfo("PoseManager running with clone interval = %.1f seconds", self.clone_interval)
-    
+        # rospy.loginfo("PoseManager running with clone interval = %.1f seconds", self.clone_interval)
 
 
-    def aug_cbk(self,event):
-        if self.state.dirty:
-            self.check_state_growth()
-            self.state.dirty = False
+    # def aug_cbk(self):
+    #     if self.state.dirty:
+    #         self.check_state_growth()
+    #         self.state.dirty = False
 
-    def pose_callback(self, msg):
-        t_now = rospy.Time.now().to_sec()
-        if t_now - self.last_clone_time < self.clone_interval:
-            return
+    # def pose_callback(self, msg):
+    #     t_now = rospy.Time.now().to_sec()
+    #     if t_now - self.last_clone_time < self.clone_interval:
+    #         return
 
-        self.last_clone_time = t_now
-        updated_pose, cov3 = self.state.update(msg)
-        x, y, theta = updated_pose.flatten()
+    #     self.last_clone_time = t_now
+    #     updated_pose, cov3 = self.state.update(msg)
+    #     x, y, theta = updated_pose.flatten()
 
-        self.publish_pose_vector(x, y, theta, cov3)
+    #     self.publish_pose_vector(x, y, theta, cov3)
         
-    def publish_pose_vector(self, x, y, theta, cov3):
-        msg = PoseWithCovarianceStamped()
-        msg.header.stamp = rospy.Time.now()
-        msg.header.frame_id = "world_ned"
-        msg.pose.pose.position.x = x
-        msg.pose.pose.position.y = y
-        msg.pose.pose.position.z = 0.0
-        q = quaternion_from_euler(0, 0, theta)
-        msg.pose.pose.orientation.x = q[0]
-        msg.pose.pose.orientation.y = q[1]
-        msg.pose.pose.orientation.z = q[2]
-        msg.pose.pose.orientation.w = q[3]
+    # def publish_pose_vector(self, x, y, theta, cov3):
+    #     msg = PoseWithCovarianceStamped()
+    #     msg.header.stamp = rospy.Time.now()
+    #     msg.header.frame_id = "world_ned"
+    #     msg.pose.pose.position.x = x
+    #     msg.pose.pose.position.y = y
+    #     msg.pose.pose.position.z = 0.0
+    #     q = quaternion_from_euler(0, 0, theta)
+    #     msg.pose.pose.orientation.x = q[0]
+    #     msg.pose.pose.orientation.y = q[1]
+    #     msg.pose.pose.orientation.z = q[2]
+    #     msg.pose.pose.orientation.w = q[3]
 
-        cov6 = np.zeros((6, 6))
-        cov6[0, 0] = cov3[0, 0]
-        cov6[0, 1] = cov3[0, 1]
-        cov6[1, 0] = cov3[1, 0]
-        cov6[1, 1] = cov3[1, 1]
-        cov6[5, 5] = cov3[2, 2]
-        msg.pose.covariance = cov6.flatten().tolist()
+    #     cov6 = np.zeros((6, 6))
+    #     cov6[0, 0] = cov3[0, 0]
+    #     cov6[0, 1] = cov3[0, 1]
+    #     cov6[1, 0] = cov3[1, 0]
+    #     cov6[1, 1] = cov3[1, 1]
+    #     cov6[5, 5] = cov3[2, 2]
+    #     msg.pose.covariance = cov6.flatten().tolist()
 
-        self.clone_pub.publish(msg)
-        rospy.loginfo("Published cloned pose at (%.2f, %.2f, %.2f)", x, y, theta)
+    #     self.clone_pub.publish(msg)
+    #     rospy.loginfo("Published cloned pose at (%.2f, %.2f, %.2f)", x, y, theta)
     
-    def check_state_growth(self):
-        if self.state.state_vector is None:
-            return
+    # def check_state_growth(self):
+    #     if self.state.state_vector is None:
+    #         return
         
-        pose_vec = self.state.state_vector[-3:]
-        cov_dim = self.state.state_cov.shape[0]
-        cov3 = self.state.state_cov[cov_dim-3:cov_dim, cov_dim-3:cov_dim]
-        t_now = rospy.Time.now().to_sec()
-        self.last_clone_time = t_now
-        x, y, theta = pose_vec.flatten()
-        self.publish_pose_vector(x, y, theta, cov3)
-        # self.publish_marker(x, y, theta, color=(1.0, 0.0, 0.0))
+    #     pose_vec = self.state.state_vector[-3:]
+    #     cov_dim = self.state.state_cov.shape[0]
+    #     cov3 = self.state.state_cov[cov_dim-3:cov_dim, cov_dim-3:cov_dim]
+    #     t_now = rospy.Time.now().to_sec()
+    #     self.last_clone_time = t_now
+    #     x, y, theta = pose_vec.flatten()
+    #     self.publish_pose_vector(x, y, theta, cov3)
+    #     # self.publish_marker(x, y, theta, color=(1.0, 0.0, 0.0))
 
-        self.state.dirty = False
+    #     self.state.dirty = False
 
 
-class PoseManagerClass:
+class PoseManagerClass():
     def __init__(self):
         self.state_vector = None
         self.state_cov = None
@@ -164,6 +164,6 @@ class PoseManagerClass:
     #     return msg
 
 if __name__ == '__main__':
-    node = PoseManagerNode()
-    rospy.spin()
+    node = PoseManagerClass()
+ 
     
