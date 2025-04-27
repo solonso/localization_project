@@ -7,16 +7,25 @@ from sensor_msgs import point_cloud2 as pc2
 from scan_buffer import ScanBuffer
 from pose_manager_node import PoseManagerClass
 
+from dead_reckoning_full_core import DeadReckoningFullCore
+
 class SLAM(PoseManagerClass):
     def __init__(self, max_poses=11):
         self.max_poses = max_poses
         self.scan_buffer = ScanBuffer(max_scans=max_poses)
+
+
+        self.dr_core = DeadReckoningFullCore()
 
         self.state_vector = None
         self.state_cov = None
         self.latest_pose = None
         self.latest_cov = None
         self.initialized = False
+
+        #=== New: Tracking State Size ===
+        self.state_size_log = []
+        self.time_log = []
 
     def update_latest_pose(self, msg):
         self.latest_pose = msg.pose.pose
@@ -37,6 +46,25 @@ class SLAM(PoseManagerClass):
         self.state_cov = self.latest_cov.copy()
         self.initialized = True
 
+    def predict(self, joint_state_msg, imu_yaw_msg=None):
+        """Predicts next state using dead reckoning full model."""
+        self.dr_core.process_joint_state(joint_state_msg)
+        if imu_yaw_msg is not None:
+            self.dr_core.process_imu_yaw(imu_yaw_msg)
+
+        x, y, theta, P = self.dr_core.update_internal_state(mode='full')
+
+        if not self.initialized:
+            self.state_vector = np.array([[x], [y], [theta]])
+            self.state_cov = P.copy()
+            self.initialized = True
+        else:
+            self.state_vector[-3:, 0] = np.array([x, y, theta])
+            self.state_cov[-3:, -3:] = P
+
+        # Return for external publishing
+        return np.array([[x], [y], [theta]]), P
+
     def handle_scan(self, msg):
         # if not self.initialized:
         #     return False
@@ -48,6 +76,12 @@ class SLAM(PoseManagerClass):
         pose_vec,cov = self.get_current_pose_n_cov()
         self.scan_buffer.add(scan_np, pose_vec)
         self.augment_state(pose_vec, cov)
+
+        self.state_size_log.append(self.state_vector.shape[0])
+        self.time_log.append(rospy.Time.now().to_sec())
+
+        rospy.loginfo(f"[State Tracker] Current State Size: {self.state_vector.shape[0]} x {self.state_vector.shape[1]}")
+
         x,y,theta = pose_vec.flatten() 
         self.trim_state_if_needed()
         rospy.loginfo(f"Augmented State Vector,xk.Shape:{np.shape(self.state_vector)},Pk_Shape:{np.shape(self.state_cov)}")

@@ -33,6 +33,9 @@ class Explorer:
         # scan only on demand
         rospy.Subscriber("/teleop_scan", Bool, self.scan_trigger_cb)
 
+        rospy.set_param("/scan_mode", False)
+
+
     def scan_trigger_cb(self, msg):
         if msg.data:
             # Fire off one full scan
@@ -45,11 +48,12 @@ class Explorer:
         self.stitched_pc = msg
 
     def cloud_cb(self, msg):
-        if rospy.get_param("scan_mode"):
+        # if rospy.get_param("scan_mode"):
+        if rospy.get_param("/scan_mode", False):
             self.latest_cloud_msg = msg
 
     def stitch_cb(self, event):
-        if rospy.get_param("scan_mode") and self.latest_cloud_msg is not None:
+        if rospy.get_param("/scan_mode", False) and self.latest_cloud_msg is not None:
             rospy.loginfo("Explorer: Stitching and publishing point cloud to OctoMap.")
             self.exploration_cloud_pub.publish(self.latest_cloud_msg)
              
@@ -59,7 +63,7 @@ class Explorer:
         rospy.loginfo("Explorer: Starting 360° rotation for scanning.")
         
         rotation_time = 2 * np.pi / abs(angular_speed)
-        rospy.set_param("scan_mode", True)
+        rospy.set_param("/scan_mode", True)
 
         cmd = Twist(); cmd.angular.z = angular_speed
         start_time = rospy.Time.now()
@@ -67,7 +71,7 @@ class Explorer:
         while not rospy.is_shutdown() and (rospy.Time.now() - start_time).to_sec() < rotation_time:
             self.cmd_pub.publish(cmd)
             self.rate.sleep()
-        rospy.set_param("scan_mode", False)
+        rospy.set_param("/scan_mode", False)
 
         # Stop rotation
         cmd.angular.z = 0
