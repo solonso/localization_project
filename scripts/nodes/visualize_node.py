@@ -13,8 +13,9 @@ import numpy as np
 
 
 class Visualizer:
-    def __init__(self):
-        rospy.init_node('trajectory_visualizer', anonymous=True)
+    def __init__(self, init_node=False):
+        if init_node:
+            rospy.init_node('trajectory_visualizer', anonymous=True)
 
         self.path_pub = rospy.Publisher('/trajectory_path', Path, queue_size=10)
         # Corrected: Use MarkerArray as the message type here.
@@ -56,6 +57,9 @@ class Visualizer:
         self.icp_cov_pub = rospy.Publisher('/slam/icp_covariance_ellipses', MarkerArray, queue_size=10)
         self.icp_id = 0
         #################
+    def imu_update_cov_cbk(self,x,P):
+        msg = self.publish_pose_vector(x[0], x[1], x[2], P)
+        self.clone_callback(msg,ColorRGBA(1.0, 1.0, 0.6, 0.3))
 
     def SLAM_scan_cbk(self,msg):
         pose_data = self.pose_callback(msg)
@@ -68,7 +72,7 @@ class Visualizer:
 
     def DR_cbk(self, msg):
         if not self.enable_vis_covar:
-            return
+             return
         t_now = rospy.Time.now().to_sec()
         if t_now - self.last_clone_time < self.clone_interval:
             return
@@ -300,7 +304,30 @@ class Visualizer:
         self.clone_pub.publish(MarkerArray(markers=[marker]))
         self.cov_pub.publish(MarkerArray(markers=[ell]))
         self.clone_id += 1
-    
+
+    # def imu_update_clone(self,cov,color=ColorRGBA(1.0, 1.0, 0.6, 0.3)):
+    #     ell = Marker()
+    #     ell.header.frame_id = "world_ned"
+    #     ell.header.stamp = rospy.Time.now()
+    #     ell.ns = "cov_ellipse"
+    #     ell.id = self.clone_id
+    #     ell.type = Marker.CYLINDER
+    #     ell.action = Marker.ADD
+    #     ell.pose.position.x = x
+    #     ell.pose.position.y = y
+    #     ell.pose.position.z = 0.001
+    #     ell.pose.orientation.x = q_cov[0]
+    #     ell.pose.orientation.y = q_cov[1]
+    #     ell.pose.orientation.z = q_cov[2]
+    #     ell.pose.orientation.w = q_cov[3]
+    #     ell.scale.x = a
+    #     ell.scale.y = b
+    #     ell.scale.z = 0.01
+    #     ell.color = color 
+
+    #     self.clone_pub.publish(MarkerArray(markers=[marker]))
+    #     self.cov_pub.publish(MarkerArray(markers=[ell]))
+    #     self.clone_id += 1
     ###########ICP##############
     def corrected_pose_cb(self, msg):
         x = msg.pose.pose.position.x
@@ -361,5 +388,5 @@ class Visualizer:
 
 
 if __name__ == '__main__':
-    vis = Visualizer()
+    vis = Visualizer(init_node=True)
     rospy.spin()

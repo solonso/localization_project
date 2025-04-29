@@ -621,13 +621,13 @@ Visualization Manager:
       Unreliable: false
       Value: true
     - Class: rviz/MarkerArray
-      Enabled: true
+      Enabled: false
       Marker Topic: /trail
       Name: MarkerArray
       Namespaces:
-        pose_trail: true
+        {}
       Queue Size: 100
-      Value: true
+      Value: false
     - Class: rviz/MarkerArray
       Enabled: false
       Marker Topic: /drop_markers
@@ -641,7 +641,7 @@ Visualization Manager:
       Marker Topic: /slam/cloned_cov_ellipse
       Name: MarkerArray
       Namespaces:
-        cov_ellipse: true
+        {}
       Queue Size: 100
       Value: true
   Enabled: true
@@ -672,7 +672,7 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz/Orbit
-      Distance: 4.869630813598633
+      Distance: 3.335628032684326
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1

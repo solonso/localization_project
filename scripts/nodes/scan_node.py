@@ -58,30 +58,77 @@ class Explorer:
             self.exploration_cloud_pub.publish(self.latest_cloud_msg)
              
 
+    # def rotate_in_place(self):
+    #     angular_speed = rospy.get_param("~scan_speed", -0.3)  # rad/s
+    #     rospy.loginfo("Explorer: Starting 360° rotation for scanning.")
+        
+    #     rotation_time = 2 * np.pi / abs(angular_speed)
+    #     rospy.set_param("/scan_mode", True)
+
+    #     cmd = Twist(); cmd.angular.z = angular_speed
+    #     start_time = rospy.Time.now()
+
+    #     while not rospy.is_shutdown() and (rospy.Time.now() - start_time).to_sec() < rotation_time:
+    #         self.cmd_pub.publish(cmd)
+    #         self.rate.sleep()
+    #     rospy.set_param("/scan_mode", False)
+
+    #     # Stop rotation
+    #     cmd.angular.z = 0
+    #     self.cmd_pub.publish(cmd)
+    #     rospy.sleep(0.5)
+    #     if self.stitched_pc is not None:
+    #         plot_pc(self.stitched_pc) 
+
+    #     self.final_scan.publish(self.stitched_pc)
+    #     rospy.loginfo("Explorer: Scan rotation complete.")
     def rotate_in_place(self):
         angular_speed = rospy.get_param("~scan_speed", -0.3)  # rad/s
-        rospy.loginfo("Explorer: Starting 360° rotation for scanning.")
-        
-        rotation_time = 2 * np.pi / abs(angular_speed)
+        angle_step = 2 * np.pi / 5  # 72 degrees in radians
+        rospy.loginfo("Explorer: Starting segmented 360° rotation (5 steps of 72° each).")
+
+        cmd = Twist()
+        cmd.angular.z = angular_speed
+
         rospy.set_param("/scan_mode", True)
+        for i in range(5):
+            rospy.loginfo(f"Explorer: Rotating to pose {i+1}/5")
+            
+            # Calculate time needed to rotate 72° at current angular speed
+            step_duration = angle_step / abs(angular_speed)
+            start_time = rospy.Time.now()
 
-        cmd = Twist(); cmd.angular.z = angular_speed
-        start_time = rospy.Time.now()
+            # Rotate for computed time
+            while not rospy.is_shutdown() and (rospy.Time.now() - start_time).to_sec() < step_duration:
+                self.cmd_pub.publish(cmd)
+                self.rate.sleep()
 
-        while not rospy.is_shutdown() and (rospy.Time.now() - start_time).to_sec() < rotation_time:
-            self.cmd_pub.publish(cmd)
-            self.rate.sleep()
+            # Stop briefly after each segment to stabilize before scanning
+            stop_cmd = Twist()
+            self.cmd_pub.publish(stop_cmd)
+            rospy.sleep(0.5)
+
+            # Publish scan for this orientation
+            if self.latest_cloud_msg is not None:
+                self.exploration_cloud_pub.publish(self.latest_cloud_msg)
+                rospy.loginfo("Explorer: Published intermediate point cloud segment.")
+            else:
+                rospy.logwarn("Explorer: No point cloud received for this segment.")
+
         rospy.set_param("/scan_mode", False)
 
-        # Stop rotation
+        # Final stop
         cmd.angular.z = 0
         self.cmd_pub.publish(cmd)
         rospy.sleep(0.5)
-        if self.stitched_pc is not None:
-            plot_pc(self.stitched_pc) 
 
-        self.final_scan.publish(self.stitched_pc)
-        rospy.loginfo("Explorer: Scan rotation complete.")
+        # Plot and publish final stitched point cloud (optional)
+        if self.stitched_pc is not None:
+            plot_pc(self.stitched_pc)
+            self.final_scan.publish(self.stitched_pc)
+            rospy.loginfo("Explorer: Final stitched point cloud published.")
+
+        rospy.loginfo("Explorer: Segmented 360° scan complete.")
 
     def start_scan(self):
         self.reset_octomap()

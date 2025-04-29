@@ -21,7 +21,7 @@
 
     <!-- Visualization -->
     <node name="visualization" pkg="localization_project" type="visualize_node.py" output="screen">
-        <param name="enable_covar_vis" value="false"/>
+        <param name="enable_covar_vis" value="true"/>
         <param name="vis_cov_interval" value="10.0"/>
     </node>
 
