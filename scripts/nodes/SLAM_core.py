@@ -7,8 +7,9 @@ from sensor_msgs import point_cloud2 as pc2
 from scan_buffer import ScanBuffer
 from pose_manager_node import PoseManagerClass
 from dead_reckoning_full_core import DeadReckoningFullCore
+from icp_node import ICP
 
-class SLAM(PoseManagerClass):
+class SLAM(PoseManagerClass,ICP):
     def __init__(self, max_poses=11):
         self.max_poses = max_poses
         self.scan_buffer = ScanBuffer(max_scans=max_poses)
@@ -22,6 +23,9 @@ class SLAM(PoseManagerClass):
 
         self.state_size_log = []
         self.time_log = []
+
+        self.registration_thresh =0.7
+        
 
     def update_latest_pose(self, msg):
         self.latest_pose = msg.pose.pose
@@ -41,8 +45,8 @@ class SLAM(PoseManagerClass):
         self.state_vector = np.array([[x], [y], [theta]])
         self.state_cov = self.latest_cov.copy()
         self.initialized = True
-
-    def handle_scan(self, msg):
+ 
+    def augment_scan(self, msg): #Augument state vector, Save/trim scans
         scan_np = np.array([p[:3] for p in pc2.read_points(msg, field_names=["x", "y", "z"], skip_nans=True)])
         if len(scan_np) == 0:
             return False
