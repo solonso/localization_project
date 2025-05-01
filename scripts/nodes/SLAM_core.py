@@ -155,7 +155,8 @@ class SLAM(PoseManagerClass,ICP):
         self.apply_kalman_update(innovation, H, S)
 
         corrected_pose = self.state_vector[-3:, 0]
-        return True, corrected_pose
+        corrected_cov = self.state_cov[-3:,-3:]
+        return corrected_pose,corrected_cov
 
     def predict(self, joint_state_msg, imu_yaw_msg=None):
         self.dr_core.process_joint_state(joint_state_msg)

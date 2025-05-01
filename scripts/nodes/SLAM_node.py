@@ -38,7 +38,7 @@ class SLAMNode:
         self.pose_cov_pub = rospy.Publisher("/current_pose_cov", PoseWithCovarianceStamped, queue_size=1)
 
         # Timers
-        rospy.Timer(rospy.Duration(2), self.predict_and_update_cb)  # 10 Hz
+        # rospy.Timer(rospy.Duration(2), self.predict_and_update_cb)  # 10 Hz
 
     def predict_and_update_cb(self, event):
         if self.latest_joint_state is None:
@@ -79,6 +79,7 @@ class SLAMNode:
         ##########################################ICP####################################################
             zr,fitness,aligned_cloud =self.slam.icp_reg(self.slam.scan_buffer.get(-1)[0],self.slam.scan_buffer.get(-2)[0])
             NxK,NPk = self.slam.scan_update(zp=zr)
+            self.publish_pose_with_cov(NxK,NPk)
         #################################################################################################
 
     # def icp_result_cb(self, msg):
