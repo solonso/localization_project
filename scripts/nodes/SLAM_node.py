@@ -35,7 +35,9 @@ class SLAMNode:
         self.scan_pub_curr = rospy.Publisher("/slam/scan_curr", PointCloud2, queue_size=1)
         self.corrected_pose_pub = rospy.Publisher("/slam/pose_corrected", Odometry, queue_size=1)
         self.vis_aug_cov = rospy.Publisher("/scan_pose_cov", PoseWithCovarianceStamped, queue_size=1)
+        self.vis_updated_cov = rospy.Publisher("/slam/updated_cov", PoseWithCovarianceStamped, queue_size=1)
         self.pose_cov_pub = rospy.Publisher("/current_pose_cov", PoseWithCovarianceStamped, queue_size=1)
+        self.aligned_pub = rospy.Publisher("/slam/scan_icp_aligned", PointCloud2, queue_size=1)
 
         # Timers
         # rospy.Timer(rospy.Duration(2), self.predict_and_update_cb)  # 10 Hz
@@ -78,14 +80,26 @@ class SLAMNode:
         #################################################################################################
         ##########################################ICP####################################################
             zr,fitness,aligned_cloud =self.slam.icp_reg(self.slam.scan_buffer.get(-1)[0],self.slam.scan_buffer.get(-2)[0])
+            self.publish_aligned_cloud(aligned_cloud)
             NxK,NPk = self.slam.scan_update(zp=zr)
-            self.publish_pose_with_cov(NxK,NPk)
+            self.publish_updated_pose_with_cov(NxK,NPk)
         #################################################################################################
 
     # def icp_result_cb(self, msg):
     #     updated, corrected_pose,corrected_cov = self.slam.process_icp_result(msg) # msg-> 70% overlapping aligned scan
     #     if updated:
     #         self.publish_pose_with_cov(corrected_pose, corrected_cov)
+    def publish_aligned_cloud(self, cloud_np):
+        header = Header()
+        header.stamp = rospy.Time.now()
+        header.frame_id = "world_ned"
+        fields = [
+            PointField('x', 0, PointField.FLOAT32, 1),
+            PointField('y', 4, PointField.FLOAT32, 1),
+            PointField('z', 8, PointField.FLOAT32, 1)
+        ]
+        cloud_msg = pc2.create_cloud(header, fields, cloud_np.tolist())
+        self.aligned_pub.publish(cloud_msg)
 
     def publish_corrected_pose(self, pose):
         odom = Odometry()
@@ -105,6 +119,10 @@ class SLAMNode:
     def publish_pose_with_cov(self, pose, cov):
         msg = self._build_cov_msg(pose, cov)
         self.vis_aug_cov.publish(msg)
+    
+    def publish_updated_pose_with_cov(self, pose, cov):
+        msg = self._build_cov_msg(pose, cov)
+        self.vis_updated_cov.publish(msg)
 
     def publish_pose_cov(self, pose_vec, cov):
         msg = self._build_cov_msg(pose_vec.flatten(), cov)

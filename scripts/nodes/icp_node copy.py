@@ -10,7 +10,7 @@ import sensor_msgs.point_cloud2 as pc2
 from scan_buffer import ScanBuffer
 from plot import plot_np_pc, plot_two_np_pcs
 
-class ICPNode(ScanBuffer):
+class ICPNodeold(ScanBuffer):
     def __init__(self, max_scans=11):
         super().__init__(max_scans=max_scans)
         rospy.init_node("icp_node")

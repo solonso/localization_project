@@ -36,9 +36,9 @@
     </node>
 
     <!-- SLAM Core Node -->
-    <!-- <node name="slam_node" pkg="localization_project" type="SLAM_node.py" output="screen">
+    <node name="slam_node" pkg="localization_project" type="SLAM_node.py" output="screen">
         <param name="max_poses" value="11"/>
-    </node> -->
+    </node>
 
     <!-- ICP Node -->
     <node name="icp_node" pkg="localization_project" type="icp_node.py" output="screen">

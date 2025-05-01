@@ -203,12 +203,21 @@ class SLAM(PoseManagerClass,ICP):
         rospy.loginfo("IMU update accepted. Yaw corrected by %.4f rad", innovation[0, 0])
         return True
 
-    def compute_obs_jacobian(self, xk_prev_scan, xk_curr_scan):
-        # n = int(self.state_vector.shape[0] / 3)
-        H = np.zeros((3, 6))
-        H[:,3:]= self.J_1oplus(self.ominus(xk_curr_scan),xk_prev_scan)@self.J_ominus(xk_curr_scan)
-        H[:,0:3] = self.J_2oplus(xk_curr_scan) # H is not dynamic will always be 3x6
+    # def compute_obs_jacobian(self, xk_prev_scan, xk_curr_scan):
+    #     # n = int(self.state_vector.shape[0] / 3)
+    #     H = np.zeros((3, 6))
+    #     H[:,3:]= self.J_1oplus(self.ominus(xk_curr_scan),xk_prev_scan)@self.J_ominus(xk_curr_scan)
+    #     H[:,0:3] = self.J_2oplus(xk_curr_scan) # H is not dynamic will always be 3x6
         
+    #     return H
+
+    def compute_obs_jacobian(self, xk_prev, xk_curr):
+        n_poses = self.state_vector.shape[0] // 3
+        H = np.zeros((3, 3 * n_poses))
+
+        H[:, -6:-3] = self.J_2oplus(xk_curr)
+        H[:, -3:] = self.J_1oplus(self.ominus(xk_curr), xk_prev) @ self.J_ominus(xk_curr)
+
         return H
 
     def relative_pose(self, p1, p2):
