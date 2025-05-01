@@ -24,16 +24,17 @@ class SLAM(PoseManagerClass,ICP):
         self.state_size_log = []
         self.time_log = []
 
-        self.registration_thresh =0.7
-        
+        self.registration_thresh =0.7 
+        self.Rk = np.diag([0.05,0.05,1.0])
+        self.Vk = np.eye(3)
 
     def update_latest_pose(self, msg):
         self.latest_pose = msg.pose.pose
         cov = np.array(msg.pose.covariance).reshape(6, 6)
         self.latest_cov = cov[np.ix_([0, 1, 5], [0, 1, 5])]
 
-        if not self.initialized:
-            self.initialize_state()
+        # if not self.initialized:
+        #     self.initialize_state()
 
     def initialize_state(self):
         x, y = self.latest_pose.position.x, self.latest_pose.position.y
@@ -57,6 +58,7 @@ class SLAM(PoseManagerClass,ICP):
 
         self.state_size_log.append(self.state_vector.shape[0])
         self.time_log.append(rospy.Time.now().to_sec())
+
 
         rospy.loginfo(f"[State Tracker] Current State Size: {self.state_vector.shape[0]} x {self.state_vector.shape[1]}")
 
@@ -88,28 +90,70 @@ class SLAM(PoseManagerClass,ICP):
         curr = self.scan_buffer.get(curr_idx)[0]
         return prev, curr
 
-    def process_icp_result(self, msg):
+    def ObservationMatrix(self, xk_prev_scan, xk_curr_scan):
+        """
+        Constructs the observation vector, noise covariance, and Jacobians for scan update.
+        """
+        zk = self.ObservationEq(xk_prev_scan, xk_curr_scan)  # predicted measurement in local frame
+         # idx_i = self.get_latest_pose_index() - 1  # previous scan index
+        # idx_j = self.get_latest_pose_index()      # current scan index
+
+        Hk = self.compute_obs_jacobian(xk_prev_scan, xk_curr_scan)  # ∂z/∂x
+
+          # ∂z/∂v assumed identity
+
+        return zk, Hk
+
+    def ObservationEq(self, xk_prev_scan, xk_curr_scan):
+        """
+        Transforms global relative pose into robot's local frame.
+        """
+        rel_pose_global = self.relative_pose(xk_curr_scan,xk_prev_scan)  # ∆x, ∆y, ∆θ in global frame
+
+        dx, dy, dtheta = rel_pose_global.flatten()
+        theta = xk_curr_scan[2, 0]
+
+        rot_T = np.array([
+            [np.cos(theta), np.sin(theta)],
+            [-np.sin(theta), np.cos(theta)]
+        ])
+
+        rel_pos = rot_T @ np.array([[dx], [dy]])
+        rel_theta = np.arctan2(np.sin(dtheta), np.cos(dtheta))  # normalize angle
+
+        return np.vstack((rel_pos, [[rel_theta]]))
+    
+    def scan_update(self, zp):
+        if len(self.scan_buffer.scans) < 2:
+            rospy.logwarn("Not enough scans in buffer for scan update.")
+            return False, None
+
         curr_idx = len(self.scan_buffer.scans) - 1
         prev_idx = curr_idx - 1
 
-        delta = np.array(msg.data[:3]).reshape(3, 1)
-        Rk_vals = msg.data[3:]
-        Rk = np.diag(Rk_vals)
+        xk_prev_scan = self.scan_buffer.get(prev_idx)[1]  # previous pose
+        xk_curr_scan = self.scan_buffer.get(curr_idx)[1]   # current pose
 
-        z_hat = self.relative_pose(
-            self.scan_buffer.get(prev_idx)[1],
-            self.scan_buffer.get(curr_idx)[1]
-        )
-        innovation = delta - z_hat
+        delta = np.array(zp).reshape(3, 1)
 
-        H = self.compute_obs_jacobian(curr_idx, prev_idx)
-        D, S = self.compute_mahalanobis_distance(innovation, H, Rk)
+        # Step 1: Observation model
+        zk,H = self.ObservationMatrix(xk_prev_scan, xk_curr_scan)
 
+        # Step 2: Innovation
+        innovation = delta - zk
+
+        # Normalize angle
+        innovation[2, 0] = np.arctan2(np.sin(innovation[2, 0]), np.cos(innovation[2, 0]))
+
+        # Step 3: Mahalanobis test
+        D, S = self.compute_mahalanobis_distance(innovation, H)
         if D > 5.991:
             rospy.loginfo("ICP rejected by Mahalanobis gating (D=%.3f)", D)
             return False, None
 
+        # Step 4: Kalman update
         self.apply_kalman_update(innovation, H, S)
+
         corrected_pose = self.state_vector[-3:, 0]
         return True, corrected_pose
 
@@ -146,9 +190,9 @@ class SLAM(PoseManagerClass,ICP):
 
         H = np.zeros((1, self.state_vector.shape[0]))
         H[0, 3 * idx + 2] = 1.0
-        R = np.array([[0.01]])
+         
 
-        D, S = self.compute_mahalanobis_distance(innovation, H, R)
+        D, S = self.compute_mahalanobis_distance(innovation, H, self.Rk)
 
         if D > 3.84:
             rospy.loginfo("IMU update rejected by Mahalanobis gating (D=%.3f)", D)
@@ -158,11 +202,12 @@ class SLAM(PoseManagerClass,ICP):
         rospy.loginfo("IMU update accepted. Yaw corrected by %.4f rad", innovation[0, 0])
         return True
 
-    def compute_obs_jacobian(self, i, j):
-        n = int(self.state_vector.shape[0] / 3)
-        H = np.zeros((3, 3 * n))
-        H[:, 3 * j:3 * j + 3] = -np.eye(3)
-        H[:, 3 * i:3 * i + 3] = np.eye(3)
+    def compute_obs_jacobian(self, xk_prev_scan, xk_curr_scan):
+        # n = int(self.state_vector.shape[0] / 3)
+        H = np.zeros((3, 6))
+        H[:,3:]= self.J_1oplus(self.ominus(xk_curr_scan),xk_prev_scan)@self.J_ominus(xk_curr_scan)
+        H[:,0:3] = self.J_2oplus(xk_curr_scan) # H is not dynamic will always be 3x6
+        
         return H
 
     def relative_pose(self, p1, p2):
@@ -171,8 +216,8 @@ class SLAM(PoseManagerClass,ICP):
         dtheta = p2[2, 0] - p1[2, 0]
         return np.array([[dx], [dy], [dtheta]])
 
-    def compute_mahalanobis_distance(self, innovation, H, R):
-        S = H @ self.state_cov @ H.T + R
+    def compute_mahalanobis_distance(self, innovation, H):
+        S = H @ self.state_cov @ H.T + self.Vk@self.Rk@self.Vk.T
         D = innovation.T @ np.linalg.inv(S) @ innovation
         return D.item(), S
 
@@ -184,3 +229,108 @@ class SLAM(PoseManagerClass,ICP):
 
     def get_latest_pose_index(self):
         return int(self.state_vector.shape[0] / 3) - 1
+   
+    def J_1oplus(self,AxB, BxC):
+        """
+        Jacobian of the pose compounding operation (eq. :eq:`eq-oplus3dof`) with respect to the first pose:
+
+        .. math::
+            J_{1\\oplus}=\\frac{\\partial  ^Ax_B \\oplus ^Bx_C}{\\partial ^Ax_B} =
+            \\begin{bmatrix}
+                1 & 0 &  -^Bx_C \\sin(^A\\psi_B) - ^By_C \\cos(^A\\psi_B) \\\\
+                0 & 1 &  ^Bx_C \\cos(^A\\psi_B) - ^By_C \\sin(^A\\psi_B) \\\\
+                0 & 0 & 1
+            \\end{bmatrix}
+            :label: eq-J1oplus3dof
+
+        The method returns a numerical matrix containing the evaluation of the Jacobian for the pose *AxB* (the self object) and the :math:`2^{nd}` posepose *BxC*.
+
+        :param BxC: 2nd pose
+        :returns: Evaluation of the :math:`J_{1\\oplus}` Jacobian of the pose compounding operation with respect to the first pose (eq. :eq:`eq-J1oplus3dof`)
+        """
+        # TODO: To be completed by the student
+        J1 = np.array([[1,0,*(-BxC[0]*np.sin(AxB[2])-BxC[1]*np.cos(AxB[2]))],
+                      [0,1, *(BxC[0]*np.cos(AxB[2])-BxC[1]*np.sin(AxB[2]))],
+                      [0,0,1]])
+        return J1
+    
+    def J_2oplus(self,AxB):
+        """
+        Jacobian of the pose compounding operation (:eq:`eq-oplus3dof`) with respect to the second pose:
+
+        .. math::
+            J_{2\\oplus}=\\frac{\\partial  ^Ax_B \\oplus ^Bx_C}{\\partial ^Bx_C} =
+            \\begin{bmatrix}
+                \\cos(^A\\psi_B) & -\\sin(^A\\psi_B) & 0  \\\\
+                \\sin(^A\\psi_B) & \\cos(^A\\psi_B) & 0  \\\\
+                0 & 0 & 1
+            \\end{bmatrix}
+            :label: eq-J2oplus3dof
+
+        The method returns a numerical matrix containing the evaluation of the Jacobian for the :math:`1^{st} posepose *AxB* (the self object).
+
+        :returns: Evaluation of the :math:`J_{2\\oplus}` Jacobian of the pose compounding operation with respect to the second pose (eq. :eq:`eq-J2oplus3dof`)
+        """
+        # TODO: To be completed by the student
+        J2 = np.array([[*(np.cos(AxB[2])),*(-np.sin(AxB[2])),0],
+                      [*(np.sin(AxB[2])),*(np.cos(AxB[2])),0],
+                      [0,0,1]])
+        return J2
+    
+    def J_ominus(self,AxB):
+        """
+        Jacobian of the inverse pose compounding operation (:eq:`eq-oplus3dof`) with respect the pose *AxB* (the self object):
+
+        .. math::
+            J_{\\ominus}=\\frac{\\partial  \\ominus ^Ax_B}{\\partial ^Ax_B} =
+            \\begin{bmatrix}
+                -\\cos(^A\\psi_B) & -\\sin(^A\\psi_B) &  ^Ax_B \\sin(^A\\psi_B) - ^Ay_B \\cos(^A\\psi_B) \\\\
+                \\sin(^A\\psi_B) & -\\cos(^A\\psi_B) &  ^Ax_B \\cos(^A\\psi_B) + ^Ay_B \\sin(^A\\psi_B) \\\\
+                0 & 0 & -1
+            \\end{bmatrix}
+            :label: eq-Jominus3dof
+
+        Returns the numerical matrix containing the evaluation of the Jacobian for the pose *AxB* (the self object).
+
+        :returns: Evaluation of the :math:`J_{\\ominus}` Jacobian of the inverse pose compounding operation with respect to the pose (eq. :eq:`eq-Jominus3dof`)
+        """
+        # TODO: To be completed by the student
+        J = np.array([[-np.cos(AxB[2]),-np.sin(AxB[2]), AxB[0]*np.sin(AxB[2])-AxB[1]*np.cos(AxB[2])],
+                     [np.sin(AxB[2]),-np.cos(AxB[2]),AxB[0]*np.cos(AxB[2])+AxB[1]*np.sin(AxB[2])],
+                     [[0],[0],[-1]]])
+         
+        return np.squeeze(J)
+    
+    def ominus(self,AxB):
+        """
+        Inverse pose compounding of the *AxB* pose (the self objetc):
+
+        .. math::
+            ^Bx_A = \\ominus ^Ax_B =
+            \\begin{bmatrix}
+                -^Ax_B \\cos(^A\\psi_B) - ^Ay_B \\sin(^A\\psi_B) \\\\
+                ^Ax_B \\sin(^A\\psi_B) - ^Ay_B \\cos(^A\\psi_B) \\\\
+                -^A\\psi_B
+            \\end{bmatrix}
+            :label: eq-ominus3dof
+
+        :returns: A-Frame pose expressed in B-Frame coordinates (eq. :eq:`eq-ominus3dof`)
+        """
+
+        # TODO: to be completed by the student
+        # R = -np.linalg.inv([[np.cos(AxB[2]), np.sin(-AxB[2])],[np.sin(AxB[2]), np.cos(AxB[2])]])
+        # BxA= np.dot(R,AxB[0:2])
+        # return np.array([*BxA,-AxB[2]])
+        AxB = np.asarray(AxB).flatten()  # Convert to 1D flat array if not already
+        t = AxB[0:2]                     # Now t is shape (2,)
+        theta = AxB[2]
+
+        R = np.array([
+            [np.cos(theta), -np.sin(theta)],
+            [np.sin(theta),  np.cos(theta)]
+        ])
+
+        t_inv = -R.T @ t  # Result is shape (2,)
+        theta_inv = -theta
+
+        return np.array([t_inv[0], t_inv[1], theta_inv]).reshape(3,1)

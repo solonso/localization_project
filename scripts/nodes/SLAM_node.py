@@ -77,8 +77,8 @@ class SLAMNode:
             self.publish_scans(prev, curr)
         #################################################################################################
         ##########################################ICP####################################################
-            dxk,fitness,aligned_cloud =self.slam.icp_reg(self.slam.scan_buffer.get(-1)[0],self.slam.scan_buffer.get(-2)[0])
-
+            zr,fitness,aligned_cloud =self.slam.icp_reg(self.slam.scan_buffer.get(-1)[0],self.slam.scan_buffer.get(-2)[0])
+            NxK,NPk = self.slam.scan_update(zp=zr)
         #################################################################################################
 
     # def icp_result_cb(self, msg):
