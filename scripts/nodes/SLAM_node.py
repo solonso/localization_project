@@ -79,7 +79,19 @@ class SLAMNode:
             self.publish_scans(prev, curr)
         #################################################################################################
         ##########################################ICP####################################################
-            zr,fitness,aligned_cloud =self.slam.icp_reg(self.slam.scan_buffer.get(-1)[0],self.slam.scan_buffer.get(-2)[0])
+            prev_cloud_np, prev_pose = self.slam.scan_buffer.get(-2)
+            curr_cloud_np, curr_pose = self.slam.scan_buffer.get(-1)
+
+            T_prev = self.slam.pose_to_transform_matrix(*prev_pose.flatten())
+            T_curr = self.slam.pose_to_transform_matrix(*curr_pose.flatten())
+
+            T_rel = np.linalg.inv(T_prev) @ T_curr
+            curr_in_prev = self.slam.transform_point_cloud(curr_cloud_np, T_rel)
+
+            zr, fitness, aligned_cloud = self.slam.icp_reg(curr_in_prev, prev_cloud_np)
+
+            
+            # zr,fitness,aligned_cloud =self.slam.icp_reg(self.slam.scan_buffer.get(-1)[0],self.slam.scan_buffer.get(-2)[0])
             self.publish_aligned_cloud(aligned_cloud)
             NxK,NPk = self.slam.scan_update(zp=zr)
             self.publish_updated_pose_with_cov(NxK,NPk)

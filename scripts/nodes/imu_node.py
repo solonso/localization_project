@@ -24,7 +24,7 @@ class ImuFuser:
         self.yaw_pub = rospy.Publisher('/imu_yaw', Float64, queue_size=10)
        
         # Parameters for filter
-        self.alpha = 0.5
+        # self.alpha = 0.5
         
         # Current orientation
         self.current_yaw = 0.0
@@ -36,7 +36,9 @@ class ImuFuser:
         (roll, pitch, yaw) = euler_from_quaternion(orientation_list)
         
         # Update current yaw with filter
-        self.current_yaw = self.alpha * self.current_yaw + (1 - self.alpha) * yaw
+        # self.current_yaw = self.alpha * self.current_yaw + (1 - self.alpha) * yaw
+        self.current_yaw = yaw
+        # Publish the current yaw
         self.yaw_pub.publish(self.current_yaw)
         # Here you would typically publish the fused odometry
         # or update the dead reckoning node's orientation

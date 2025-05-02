@@ -174,34 +174,110 @@ class SLAM(PoseManagerClass,ICP):
             self.state_cov[-3:, -3:] = P
 
         return np.array([[x], [y], [theta]]), P
+    
+    def wrap_angle(self, angle):
+        """
+        Wraps an angle to the interval [-pi, pi].
+        """
+        return (angle + np.pi) % (2 * np.pi) - np.pi
 
-    def update_with_imu(self, imu_yaw):
-        if not self.initialized:
-            rospy.logwarn("IMU update skipped: state not initialized")
+
+    def update_with_imu(self, yaw_measurement):
+        """
+        Updates EKF state using IMU yaw measurement.
+        """
+        num_poses = self.state_vector.shape[0] // 3
+        H = np.zeros((1, 3 * num_poses))
+        H[0, -1] = 1  # Observe the theta component of the last pose
+
+        predicted_meas = H @ self.state_vector
+        innovation = self.wrap_angle(yaw_measurement - predicted_meas.item())
+
+        # Observation noise model
+        Vk = np.array([[1]])
+        Rk = np.array([[0.01]])
+        S = H @ self.state_cov @ H.T + Vk @ Rk @ Vk.T
+        D_squared = innovation**2 / S[0, 0]
+
+        if D_squared > 3.84:  # 95% chi-squared threshold, dof=1
+            rospy.loginfo("IMU update rejected (D² = %.3f)", D_squared)
             return False
 
-        idx = self.get_latest_pose_index()
-        theta_est = self.state_vector[3 * idx + 2, 0]
+        # Kalman gain
+        K = self.state_cov @ H.T @ np.linalg.inv(S)
 
-        z = np.array([[imu_yaw]])
-        z_hat = np.array([[theta_est]])
+        # State and covariance update
+        self.state_vector = self.state_vector + K * innovation
+        I = np.eye(self.state_cov.shape[0])
+        self.state_cov = (I - K @ H) @ self.state_cov @ (I - K @ H).T
 
-        innovation = z - z_hat
-        innovation[0, 0] = np.arctan2(np.sin(innovation[0, 0]), np.cos(innovation[0, 0]))
+        # Log diagnostic info
+        rospy.loginfo("IMU update accepted")
+        rospy.loginfo("Yaw prediction: %.3f", predicted_meas.item())
+        rospy.loginfo("Yaw measurement: %.3f", yaw_measurement)
+        rospy.loginfo("Innovation: %.3f", innovation)
+        rospy.loginfo("D²: %.3f", D_squared)
 
-        H = np.zeros((1, self.state_vector.shape[0]))
-        H[0, 3 * idx + 2] = 1.0
+        return True
+    
+    def pose_to_transform_matrix(self, x, y, theta):
+        """
+        Returns a 4x4 homogeneous transform matrix from (x, y, theta)
+        """
+        T = np.eye(4)
+        T[0, 0] = np.cos(theta)
+        T[0, 1] = -np.sin(theta)
+        T[1, 0] = np.sin(theta)
+        T[1, 1] = np.cos(theta)
+        T[0, 3] = x
+        T[1, 3] = y
+        return T
+
+    def transform_point_cloud(self, pc_np, T):
+        """
+        Transforms a Nx3 point cloud using a 4x4 homogeneous transformation matrix.
+
+        Args:
+            pc_np: (N, 3) numpy array
+            T: (4, 4) numpy array homogeneous transformation matrix
+
+        Returns:
+            Transformed (N, 3) numpy array
+        """
+        assert pc_np.shape[1] == 3
+        N = pc_np.shape[0]
+        homog_pc = np.hstack((pc_np, np.ones((N, 1))))  # (N, 4)
+        transformed_pc = (T @ homog_pc.T).T[:, :3]       # (N, 3)
+        return transformed_pc
+
+
+    # def update_with_imu(self, imu_yaw):
+    #     if not self.initialized:
+    #         rospy.logwarn("IMU update skipped: state not initialized")
+    #         return False
+
+    #     idx = self.get_latest_pose_index()
+    #     theta_est = self.state_vector[3 * idx + 2, 0]
+
+    #     z = np.array([[imu_yaw]])
+    #     z_hat = np.array([[theta_est]])
+
+    #     innovation = z - z_hat
+    #     innovation[0, 0] = np.arctan2(np.sin(innovation[0, 0]), np.cos(innovation[0, 0]))
+
+    #     H = np.zeros((1, self.state_vector.shape[0]))
+    #     H[0, 3 * idx + 2] = 1.0
          
 
-        D, S = self.compute_mahalanobis_distance(innovation, H, self.Rk)
+    #     D, S = self.compute_mahalanobis_distance(innovation, H, self.Rk)
 
-        if D > 3.84:
-            rospy.loginfo("IMU update rejected by Mahalanobis gating (D=%.3f)", D)
-            return False
+    #     if D > 3.84:
+    #         rospy.loginfo("IMU update rejected by Mahalanobis gating (D=%.3f)", D)
+    #         return False
 
-        self.apply_kalman_update(innovation, H, S)
-        rospy.loginfo("IMU update accepted. Yaw corrected by %.4f rad", innovation[0, 0])
-        return True
+    #     self.apply_kalman_update(innovation, H, S)
+    #     rospy.loginfo("IMU update accepted. Yaw corrected by %.4f rad", innovation[0, 0])
+    #     return True
 
     # def compute_obs_jacobian(self, xk_prev_scan, xk_curr_scan):
     #     # n = int(self.state_vector.shape[0] / 3)
