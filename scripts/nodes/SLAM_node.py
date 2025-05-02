@@ -11,6 +11,8 @@ from tf.transformations import quaternion_from_euler
 from SLAM_core import SLAM
 from visualize_node import Visualizer
 
+from std_msgs.msg import ColorRGBA
+
 class SLAMNode:
     def __init__(self):
         rospy.init_node("slam_node")
@@ -25,7 +27,7 @@ class SLAMNode:
         self.latest_imu_time = None
 
         # Subscribers
-        rospy.Subscriber("/final_scan", PointCloud2, self.scan_cbk)
+        # rospy.Subscriber("/final_scan", PointCloud2, self.scan_cbk)
         # rospy.Subscriber("/slam/icp_result", Float32MultiArray, self.icp_result_cb)
         rospy.Subscriber("/turtlebot/joint_states", JointState, self.joint_state_cb)
         rospy.Subscriber("/imu_yaw", Float64, self.imu_yaw_cb)
@@ -40,7 +42,7 @@ class SLAMNode:
         self.aligned_pub = rospy.Publisher("/slam/scan_icp_aligned", PointCloud2, queue_size=1)
 
         # Timers
-        # rospy.Timer(rospy.Duration(2), self.predict_and_update_cb)  # 10 Hz
+        rospy.Timer(rospy.Duration(2), self.predict_and_update_cb)  # 10 Hz
 
     def predict_and_update_cb(self, event):
         if self.latest_joint_state is None:
@@ -51,16 +53,19 @@ class SLAMNode:
         use_pred = rospy.get_param("/use_current_pose_from_dr", True)
         if use_pred:
             self.publish_pose_cov(pose_vec, cov)
-        # self.visualize.DR_cbk(self._build_cov_msg(pose_vec, cov))
-
-        # if self.latest_imu_yaw is not None:
-        #     if rospy.Time.now() - self.latest_imu_time < rospy.Duration(0.2):
-        #         #adding noise for testing:
-        #         noisy_imu = self.latest_imu_yaw.data#+np.random.normal(2, 0.05) 
-        #         success = self.slam.update_with_imu(noisy_imu)
-        #         if success:
-        #             pose_vec, cov = self.slam.get_current_pose_n_cov()
-        #             self.visualize.imu_update_cov_cbk(pose_vec, cov)
+        # self.publish_pose_cov(pose_vec, cov)
+        
+        self.visualize.vis_pose_covar(pose_vec[-3:], cov[-3:,-3:],color=ColorRGBA(0, 1, 0, 1))
+        return
+        if self.latest_imu_yaw is not None:
+            if rospy.Time.now() - self.latest_imu_time < rospy.Duration(0.2):
+                #adding noise for testing:
+                noisy_imu = self.latest_imu_yaw.data#+np.random.normal(2, 0.05) 
+                success = self.slam.update_with_imu(noisy_imu)
+                if success:
+                    pose_vec, cov = self.slam.get_current_pose_n_cov()
+                    # self.visualize.imu_update_cov_cbk(pose_vec, cov)
+                    self.publish_updated_pose_with_cov(pose_vec, cov)
 
     def imu_yaw_cb(self, msg):
         self.latest_imu_yaw = msg   #noise

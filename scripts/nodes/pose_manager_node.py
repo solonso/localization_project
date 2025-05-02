@@ -87,18 +87,22 @@ class PoseManagerClass():
         self.state_cov = None
         self.dirty = False  # NEW
 
+    # def get_current_pose_n_cov(self):
+    #     msg = rospy.wait_for_message('/current_pose_cov', PoseWithCovarianceStamped)
+    #     x = msg.pose.pose.position.x
+    #     y = msg.pose.pose.position.y
+    #     q = msg.pose.pose.orientation
+    #     _, _, theta = euler_from_quaternion([q.x, q.y, q.z, q.w])
+    #     pose_vec = np.array([[x], [y], [theta]])
+
+    #     full_cov = np.array(msg.pose.covariance).reshape(6, 6)
+    #     cov3 = full_cov[np.ix_([0, 1, 5], [0, 1, 5])]
+
+    #     return np.array([[x], [y], [theta]]), cov3
+
     def get_current_pose_n_cov(self):
-        msg = rospy.wait_for_message('/current_pose_cov', PoseWithCovarianceStamped)
-        x = msg.pose.pose.position.x
-        y = msg.pose.pose.position.y
-        q = msg.pose.pose.orientation
-        _, _, theta = euler_from_quaternion([q.x, q.y, q.z, q.w])
-        pose_vec = np.array([[x], [y], [theta]])
+        return self.state_vector[-3:], self.state_cov[-3:, -3:]
 
-        full_cov = np.array(msg.pose.covariance).reshape(6, 6)
-        cov3 = full_cov[np.ix_([0, 1, 5], [0, 1, 5])]
-
-        return np.array([[x], [y], [theta]]), cov3
     
     def update(self, msg):
         x = msg.pose.pose.position.x
