@@ -39,12 +39,13 @@ class Visualizer:
         self.clone_id = 0
         self.clone_pub = rospy.Publisher('/slam/cloned_pose_marker', MarkerArray, queue_size=10)
         self.cov_pub = rospy.Publisher('/slam/cloned_cov_ellipse', MarkerArray, queue_size=10)
-        # rospy.Subscriber('/current_pose_cov', PoseWithCovarianceStamped, self.DR_cbk)
+        rospy.Subscriber('/current_pose_cov', PoseWithCovarianceStamped, self.DR_cbk)
         rospy.Subscriber('/scan_pose_cov', PoseWithCovarianceStamped, self.SLAM_scan_cbk)
         rospy.Subscriber('/slam/updated_cov', PoseWithCovarianceStamped, self.updated_cov_cbk)
+        rospy.Subscriber('/slam/imu_update', PoseWithCovarianceStamped, self.imu_update_cov_cbk)
         
         #enable visualization of covariance ellipse for DeadReckoning
-        self.enable_vis_covar = rospy.get_param("~enable_covar_vis", True)
+        self.enable_vis_covar = rospy.get_param("~visualize_dr_cov", True)
 
         self.last_clone_time = rospy.Time.now().to_sec()
         self.clone_interval = rospy.get_param("~vis_cov_interval", 30.0)
@@ -59,9 +60,15 @@ class Visualizer:
         self.icp_cov_pub = rospy.Publisher('/slam/icp_covariance_ellipses', MarkerArray, queue_size=10)
         self.icp_id = 0
         #################
-    def imu_update_cov_cbk(self,x,P):
-        msg = self.publish_pose_vector(x[0], x[1], x[2], P)
-        self.clone_callback(msg,ColorRGBA(1.0, 1.0, 0.6, 0.3))
+
+    def imu_update_cov_cbk(self,msg):
+        pose_data = self.pose_callback(msg)
+        if pose_data is None:
+            return  # skip if pose_callback decided not to clone
+
+        x, y, theta, cov3 = pose_data
+        msg = self.publish_pose_vector(x, y, theta, cov3)
+        self.clone_callback(msg,ColorRGBA(0.53, 0.81, 0.92, 0.7))
 
     def updated_cov_cbk(self,msg):
         pose_data = self.pose_callback(msg)

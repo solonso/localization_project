@@ -1,7 +1,7 @@
 <launch>
     <!-- Global Parameters -->
     <param name="scan_mode" value="false"/>   <!-- <==== To enable Scan -->
-    <param name="use_current_pose_from_dr" value="false"/> <!-- <==== True for Simple DR and False for Full Prediction -->
+    <param name="visualize_dr_cov" value="true"/> <!-- <==== True for Simple DR and False for Full Prediction -->
 
     <!-- Basic robot and sensor config -->
     <include file="$(find localization_project)/launch/basic.launch" /> 
@@ -21,8 +21,7 @@
 
     <!-- Visualization -->
     <node name="visualization" pkg="localization_project" type="visualize_node.py" output="screen">
-        <param name="enable_covar_vis" value="false"/>
-        <param name="vis_cov_interval" value="10.0"/>
+        <param name="vis_cov_interval" value="3.0"/>
     </node>
 
     <!-- Octomap -->

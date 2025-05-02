@@ -38,9 +38,10 @@ class SLAMNode:
         self.vis_updated_cov = rospy.Publisher("/slam/updated_cov", PoseWithCovarianceStamped, queue_size=1)
         self.pose_cov_pub = rospy.Publisher("/current_pose_cov", PoseWithCovarianceStamped, queue_size=1)
         self.aligned_pub = rospy.Publisher("/slam/scan_icp_aligned", PointCloud2, queue_size=1)
+        self.imu_update_pub = rospy.Publisher("/slam/imu_update", PoseWithCovarianceStamped, queue_size=1)
 
         # Timers
-        # rospy.Timer(rospy.Duration(2), self.predict_and_update_cb)  # 10 Hz
+        rospy.Timer(rospy.Duration(2), self.predict_and_update_cb)  # 10 Hz
 
     def predict_and_update_cb(self, event):
         if self.latest_joint_state is None:
@@ -48,19 +49,18 @@ class SLAMNode:
 
         pose_vec, cov = self.slam.predict(self.latest_joint_state, self.latest_imu_yaw)
 
-        use_pred = rospy.get_param("/use_current_pose_from_dr", True)
+        use_pred = rospy.get_param("/visualize_dr_cov", True)
         if use_pred:
-            self.publish_pose_cov(pose_vec, cov)
-        # self.visualize.DR_cbk(self._build_cov_msg(pose_vec, cov))
+            self.publish_pose_cov(pose_vec, cov) 
 
-        # if self.latest_imu_yaw is not None:
-        #     if rospy.Time.now() - self.latest_imu_time < rospy.Duration(0.2):
-        #         #adding noise for testing:
-        #         noisy_imu = self.latest_imu_yaw.data#+np.random.normal(2, 0.05) 
-        #         success = self.slam.update_with_imu(noisy_imu)
-        #         if success:
-        #             pose_vec, cov = self.slam.get_current_pose_n_cov()
-        #             self.visualize.imu_update_cov_cbk(pose_vec, cov)
+        if self.latest_imu_yaw is not None:
+            if rospy.Time.now() - self.latest_imu_time < rospy.Duration(0.2):
+                #adding noise for testing:
+                noisy_imu = self.latest_imu_yaw.data#+np.random.normal(2, 0.05) 
+                success = self.slam.update_with_imu(noisy_imu)
+                if success:
+                    pose_vec, cov = self.slam.get_current_pose_n_cov()
+                    self.imu_update_pub.publish(self._build_cov_msg(pose_vec.flatten(), cov))
 
     def imu_yaw_cb(self, msg):
         self.latest_imu_yaw = msg   #noise
