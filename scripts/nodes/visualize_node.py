@@ -68,7 +68,7 @@ class Visualizer:
 
         x, y, theta, cov3 = pose_data
         msg = self.publish_pose_vector(x, y, theta, cov3)
-        self.clone_callback(msg,ColorRGBA(0.53, 0.81, 0.92, 0.2),life=6)
+        self.clone_callback(msg,ColorRGBA(0.53, 0.81, 0.92, 0.2),life=8)
 
     def updated_cov_cbk(self,msg): # Yellow
         pose_data = self.pose_callback(msg)
@@ -91,8 +91,8 @@ class Visualizer:
     def DR_cbk(self, msg): # Green
        
         t_now = rospy.Time.now().to_sec()
-        # if t_now - self.last_clone_time < self.clone_interval:
-        #     return
+        if t_now - self.last_clone_time < self.clone_interval:
+            return
         
         self.last_clone_time = t_now
         pose_data = self.pose_callback(msg)
@@ -101,7 +101,7 @@ class Visualizer:
 
         x, y, theta, cov3 = pose_data
         msg = self.publish_pose_vector(x, y, theta, cov3)
-        self.clone_callback(msg,ColorRGBA(0, 1, 0., 0.1),life=2)
+        self.clone_callback(msg,ColorRGBA(0, 1, 0., 0.1),life=4)
 
     def pose_callback(self, msg):
         
