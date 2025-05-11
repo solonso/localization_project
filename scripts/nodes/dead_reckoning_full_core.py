@@ -79,10 +79,9 @@ class DeadReckoningFullCore:
 
         return self.x, self.y, self.theta, self.P
 
-    def reset(self, x=0.0, y=0.0, theta=0.0):
-        """Reset pose and covariance."""
+    def reset_to(self, x, y, theta, P):
         self.x = x
         self.y = y
         self.theta = theta
-        self.P = np.eye(3) * 1e-3
-        self.prev_t = rospy.Time.now()
+        self.P = P.copy()
+

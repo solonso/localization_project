@@ -24,7 +24,7 @@ class DeadReckoningNode:
 
         # Publishers
         self.odom_pub = rospy.Publisher('turtlebot/kobuki/base_footprint', Odometry, queue_size=10)
-        self.tf_broadcaster = tf2_ros.TransformBroadcaster()
+
         self.pose_cov_pub = rospy.Publisher('/current_pose_cov', PoseWithCovarianceStamped, queue_size=10)
 
         # Subscribers

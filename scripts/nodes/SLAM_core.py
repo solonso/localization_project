@@ -9,6 +9,11 @@ from pose_manager_node import PoseManagerClass
 from dead_reckoning_full_core import DeadReckoningFullCore
 from icp_node import ICP
 
+import tf2_ros
+from geometry_msgs.msg import TransformStamped
+from geometry_msgs.msg import PoseWithCovarianceStamped
+from nav_msgs.msg import Odometry
+
 class SLAM(PoseManagerClass,ICP):
     def __init__(self, max_poses=11):
         self.max_poses = max_poses
@@ -27,6 +32,11 @@ class SLAM(PoseManagerClass,ICP):
         self.registration_thresh =0.7 
         self.Rk = np.diag([0.05,0.05,1.0])
         self.Vk = np.eye(3)
+
+        self.pose_pub = rospy.Publisher("/current_pose_cov", PoseWithCovarianceStamped, queue_size=1)
+        self.tf_pub = tf2_ros.TransformBroadcaster()
+        self.odom_pub = rospy.Publisher("/slam/pose_corrected", Odometry, queue_size=1)
+
 
     def update_latest_pose(self, msg):
         self.latest_pose = msg.pose.pose
@@ -53,6 +63,7 @@ class SLAM(PoseManagerClass,ICP):
             return False
 
         pose_vec, cov = self.get_current_pose_n_cov()
+
         self.scan_buffer.add(scan_np, pose_vec)
         self.augment_state(pose_vec, cov)
 
@@ -158,22 +169,43 @@ class SLAM(PoseManagerClass,ICP):
         corrected_cov = self.state_cov[-3:,-3:]
         return corrected_pose,corrected_cov
 
-    def predict(self, joint_state_msg, imu_yaw_msg=None):
+    # def predict(self, joint_state_msg, imu_yaw_msg=None):
+    #     self.dr_core.process_joint_state(joint_state_msg)
+    #     if imu_yaw_msg is not None:
+    #         self.dr_core.process_imu_yaw(imu_yaw_msg)
+
+    #     x, y, theta, P = self.dr_core.update_internal_state(mode='simple')
+
+    #     if not self.initialized:
+    #         self.state_vector = np.array([[x], [y], [theta]])
+    #         self.state_cov = P.copy()
+    #         self.initialized = True
+    #     else:
+    #         self.state_vector[-3:, 0] = np.array([x, y, theta])
+    #         self.state_cov[-3:, -3:] = P
+
+    #     return np.array([[x], [y], [theta]]), P
+
+    def predict_computation(self, joint_state_msg, imu_yaw_msg=None):
         self.dr_core.process_joint_state(joint_state_msg)
         if imu_yaw_msg is not None:
             self.dr_core.process_imu_yaw(imu_yaw_msg)
 
-        x, y, theta, P = self.dr_core.update_internal_state(mode='full')
+        x, y, theta, P = self.dr_core.update_internal_state(mode='simple')
+
+        pose_vec = np.array([[x], [y], [theta]])
+        cov3 = P
 
         if not self.initialized:
-            self.state_vector = np.array([[x], [y], [theta]])
-            self.state_cov = P.copy()
+            self.state_vector = pose_vec
+            self.state_cov = cov3.copy()
             self.initialized = True
         else:
-            self.state_vector[-3:, 0] = np.array([x, y, theta])
-            self.state_cov[-3:, -3:] = P
+            self.state_vector[-3:, 0] = pose_vec.flatten()
+            # self.state_cov[-3:, -3:] = cov3
 
-        return np.array([[x], [y], [theta]]), P
+        return pose_vec, cov3
+
     
     def wrap_angle(self, angle):
         """

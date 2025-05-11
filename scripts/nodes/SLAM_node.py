@@ -11,6 +11,12 @@ from tf.transformations import quaternion_from_euler
 from SLAM_core import SLAM
 from visualize_node import Visualizer
 
+import tf2_ros
+from geometry_msgs.msg import TransformStamped
+
+from dead_reckoning_full_core import DeadReckoningFullCore
+
+
 class SLAMNode:
     def __init__(self):
         rospy.init_node("slam_node")
@@ -41,33 +47,114 @@ class SLAMNode:
         self.imu_update_pub = rospy.Publisher("/slam/imu_update", PoseWithCovarianceStamped, queue_size=1)
 
         # Timers
-        rospy.Timer(rospy.Duration(2), self.predict_and_update_cb)  # 10 Hz
+        # rospy.Timer(rospy.Duration(2), self.predict_and_update_cb)  # 10 Hz
+        rospy.Timer(rospy.Duration(2), self.imu_update_cb)
+
+
+        ############
+        # Dead Reckoning Core (moved from DR_node.py)
+        self.dr_core = DeadReckoningFullCore(
+            wheel_radius=rospy.get_param("~wheel_radius", 0.033),
+            wheel_base=rospy.get_param("~wheel_base", 0.23),
+            use_imu=rospy.get_param("~use_imu", True)
+        )
+
+        # TF Broadcaster (moved from DR_node.py)
+        self.tf_broadcaster = tf2_ros.TransformBroadcaster()
+
 
     def predict_and_update_cb(self, event):
         if self.latest_joint_state is None:
             return
 
-        pose_vec, cov = self.slam.predict(self.latest_joint_state, self.latest_imu_yaw)
+        pose_vec, cov = self.slam.predict_computation(self.latest_joint_state, self.latest_imu_yaw)
+        x, y, theta = pose_vec.flatten()
+
+        # Publish DR TF and Odometry
+        self.publish_dr_odometry(x, y, theta, cov)
+        self.publish_dr_tf(x, y, theta)
 
         use_pred = rospy.get_param("/visualize_dr_cov", True)
         if use_pred:
-            self.publish_pose_cov(pose_vec, cov) 
+            self.publish_pose_cov(pose_vec, cov)
 
+        # Do IMU update if recent
         if self.latest_imu_yaw is not None:
             if rospy.Time.now() - self.latest_imu_time < rospy.Duration(0.2):
-                #adding noise for testing:
-                noisy_imu = self.latest_imu_yaw.data#+np.random.normal(2, 0.05) 
+                noisy_imu = self.latest_imu_yaw.data
                 success = self.slam.update_with_imu(noisy_imu)
                 if success:
                     pose_vec, cov = self.slam.get_current_pose_n_cov()
                     self.imu_update_pub.publish(self._build_cov_msg(pose_vec.flatten(), cov))
 
+    # def imu_yaw_cb(self, msg):
+    #     self.latest_imu_yaw = msg   #noise
+    #     self.latest_imu_time = rospy.Time.now()
+
+    def predict_and_publish(self):
+        if self.latest_joint_state is None:
+            return
+
+        pose_vec, cov = self.slam.predict_computation(self.latest_joint_state, self.latest_imu_yaw)
+        x, y, theta = pose_vec.flatten()
+
+        self.publish_dr_odometry(x, y, theta, cov)
+        self.publish_dr_tf(x, y, theta)
+        self.publish_pose_cov(pose_vec, cov)
+
+
+    def imu_update_cb(self, event):
+        if self.latest_joint_state is None:
+            return
+
+        pose_vec, cov = self.slam.predict_computation(self.latest_joint_state, self.latest_imu_yaw)
+        x, y, theta = pose_vec.flatten()
+
+        self.publish_dr_odometry(x, y, theta, cov)
+        self.publish_dr_tf(x, y, theta)
+
+        use_pred = rospy.get_param("/visualize_dr_cov", True)
+        if use_pred:
+            self.publish_pose_cov(pose_vec, cov)
+
+        if self.latest_imu_yaw is not None:
+            if rospy.Time.now() - self.latest_imu_time < rospy.Duration(0.2):
+                noisy_imu = self.latest_imu_yaw.data
+                success = self.slam.update_with_imu(noisy_imu)
+                if success:
+                    pose_vec, cov = self.slam.get_current_pose_n_cov()
+                    self.imu_update_pub.publish(self._build_cov_msg(pose_vec.flatten(), cov))
+                     # 🔁 Reset DR state here
+                    self.slam.dr_core.reset_to(*pose_vec.flatten(), cov)
+
+
+
     def imu_yaw_cb(self, msg):
-        self.latest_imu_yaw = msg   #noise
+        self.latest_imu_yaw = msg
         self.latest_imu_time = rospy.Time.now()
+        self.dr_core.process_imu_yaw(msg)
+    
+    # def update_dead_reckoning_pose(self):
+    #     x, y, theta, P = self.dr_core.update_internal_state(mode='simple')
+
+    #     self.publish_dr_odometry(x, y, theta, P)
+    #     self.publish_dr_tf(x, y, theta)
+    #     self.publish_pose_covariance(x, y, theta, P)
+
+
+
+    # def joint_state_cb(self, msg):
+    #     self.latest_joint_state = msg
+
+
 
     def joint_state_cb(self, msg):
         self.latest_joint_state = msg
+        self.predict_and_publish()
+       
+        # self.dr_core.process_joint_state(msg)
+        # self.update_dead_reckoning_pose()
+
 
     def scan_cbk(self, msg):
         ######################################AUGMENTATION################################################
@@ -95,6 +182,8 @@ class SLAMNode:
             self.publish_aligned_cloud(aligned_cloud)
             NxK,NPk = self.slam.scan_update(zp=zr)
             self.publish_updated_pose_with_cov(NxK,NPk)
+            # 🔁 Reset DR state to corrected pose
+            self.slam.dr_core.reset_to(*NxK, NPk)
         #################################################################################################
 
     # def icp_result_cb(self, msg):
@@ -140,6 +229,8 @@ class SLAMNode:
         msg = self._build_cov_msg(pose_vec.flatten(), cov)
         self.pose_cov_pub.publish(msg)
         rospy.loginfo("Published /current_pose_cov")
+        rospy.loginfo("Published red DR prediction")
+
 
     def _build_cov_msg(self, pose, cov):
         msg = PoseWithCovarianceStamped()
@@ -172,6 +263,75 @@ class SLAMNode:
 
         self.scan_pub_prev.publish(make_cloud(scan1.tolist()))
         self.scan_pub_curr.publish(make_cloud(scan2.tolist()))
+
+    def publish_dr_odometry(self, x, y, theta, P):
+        odom = Odometry()
+        odom.header.stamp = rospy.Time.now()
+        odom.header.frame_id = "world_ned"
+        odom.child_frame_id = "turtlebot/kobuki/base_footprint"
+        odom.pose.pose.position.x = x
+        odom.pose.pose.position.y = y
+        odom.pose.pose.position.z = 0.0
+
+        q = quaternion_from_euler(0, 0, theta)
+        odom.pose.pose.orientation.x = q[0]
+        odom.pose.pose.orientation.y = q[1]
+        odom.pose.pose.orientation.z = q[2]
+        odom.pose.pose.orientation.w = q[3]
+
+        pose_cov = np.zeros((6, 6))
+        pose_cov[0, 0] = P[0, 0]
+        pose_cov[1, 1] = P[1, 1]
+        pose_cov[5, 5] = P[2, 2]
+        odom.pose.covariance = pose_cov.flatten().tolist()
+
+        odom.twist.twist.linear.x = 0.0
+        odom.twist.twist.angular.z = 0.0
+        odom.twist.covariance = np.zeros(36).tolist()
+
+        self.corrected_pose_pub.publish(odom)
+
+    def publish_dr_tf(self, x, y, theta):
+        tf_msg = TransformStamped()
+        tf_msg.header.stamp = rospy.Time.now()
+        tf_msg.header.frame_id = 'world_ned'
+        tf_msg.child_frame_id = 'turtlebot/kobuki/base_link'
+        tf_msg.transform.translation.x = x
+        tf_msg.transform.translation.y = y
+        tf_msg.transform.translation.z = 0.0
+
+        q = quaternion_from_euler(0, 0, theta)
+        tf_msg.transform.rotation.x = q[0]
+        tf_msg.transform.rotation.y = q[1]
+        tf_msg.transform.rotation.z = q[2]
+        tf_msg.transform.rotation.w = q[3]
+
+        self.tf_broadcaster.sendTransform(tf_msg)
+    
+    def publish_pose_covariance(self, x, y, theta, P):
+        msg = PoseWithCovarianceStamped()
+        msg.header.stamp = rospy.Time.now()
+        msg.header.frame_id = 'world_ned'
+        msg.pose.pose.position.x = x
+        msg.pose.pose.position.y = y
+        msg.pose.pose.position.z = 0.0
+
+        q = quaternion_from_euler(0, 0, theta)
+        msg.pose.pose.orientation.x = q[0]
+        msg.pose.pose.orientation.y = q[1]
+        msg.pose.pose.orientation.z = q[2]
+        msg.pose.pose.orientation.w = q[3]
+
+        cov = np.zeros((6, 6))
+        cov[0, 0] = P[0, 0]
+        cov[1, 1] = P[1, 1]
+        cov[5, 5] = P[2, 2]
+        msg.pose.covariance = cov.flatten().tolist()
+
+        self.pose_cov_pub.publish(msg)
+
+
+
 
 if __name__ == "__main__":
     SLAMNode()
