@@ -154,7 +154,41 @@ class SLAMNode:
        
         # self.dr_core.process_joint_state(msg)
         # self.update_dead_reckoning_pose()
+    def displacement_guess(self, xk, mapped_scan_pose):
+        """
+        This function computes the displacement between the current pose and the pose at which the scan was taken
 
+        :param xk: the current pose
+        :type xk: numpy array of shape (3,1)
+        :param mapped_scan_pose: the scan to be registered
+        :type mapped_scan_pose: numpy array of shape (3,n)
+        :return: the displacement between the current pose and the pose at which the scan was taken
+        :rtype: numpy array of shape (3,1)
+        """
+        
+        # replace these transformations with the transformation from which the scans were taken
+        invertedTransform = np.array([[np.cos(xk[2,0]), np.sin(xk[2,0]), 0, -xk[0,0]*np.cos(xk[2,0]) - xk[1,0]*np.sin(xk[2,0])], 
+                       [-np.sin(xk[2,0]), np.cos(xk[2,0]), 0, xk[0,0]*np.sin(xk[2,0]) - xk[1,0]*np.cos(xk[2,0])], 
+                       [0, 0, 1, 0],
+                       [0, 0, 0, 1]])
+        
+        scanA = np.vstack((mapped_scan_pose, [1]))
+        scanA[2,0] = 0
+
+        theta = -xk[2,0] + mapped_scan_pose[2,0]
+
+        # Left-multiply the augmented array by the homogeneous matrix
+        transformed_array = np.dot(invertedTransform, scanA)
+
+        # Select all rows and all but the last column
+        transformed_array = transformed_array[:-1, :]
+
+        result = np.array([[np.cos(theta), -np.sin(theta), 0, transformed_array[0,0]], 
+                       [np.sin(theta), np.cos(theta), 0, transformed_array[1,0]], 
+                       [0, 0, 1, 0],
+                       [0, 0, 0, 1]])
+
+        return result
 
     def scan_cbk(self, msg):
         ######################################AUGMENTATION################################################
@@ -173,17 +207,18 @@ class SLAMNode:
             T_curr = self.slam.pose_to_transform_matrix(*curr_pose.flatten())
 
             T_rel = np.linalg.inv(T_prev) @ T_curr
+            # T_rel = self.displacement_guess(prev_pose,curr_pose)
             curr_in_prev = self.slam.transform_point_cloud(curr_cloud_np, T_rel)
 
-            zr, fitness, aligned_cloud = self.slam.icp_reg(curr_in_prev, prev_cloud_np)
+            zr, fitness, aligned_cloud = self.slam.icp_reg(curr_in_prev, prev_cloud_np,T_rel)
 
-            
-            # zr,fitness,aligned_cloud =self.slam.icp_reg(self.slam.scan_buffer.get(-1)[0],self.slam.scan_buffer.get(-2)[0])
-            self.publish_aligned_cloud(aligned_cloud)
-            NxK,NPk = self.slam.scan_update(zp=zr)
-            self.publish_updated_pose_with_cov(NxK,NPk)
-            # 🔁 Reset DR state to corrected pose
-            self.slam.dr_core.reset_to(*NxK, NPk)
+            if fitness >0.75:
+                # zr,fitness,aligned_cloud =self.slam.icp_reg(self.slam.scan_buffer.get(-1)[0],self.slam.scan_buffer.get(-2)[0])
+                self.publish_aligned_cloud(aligned_cloud)
+                NxK,NPk = self.slam.scan_update(zp=zr)
+                self.publish_updated_pose_with_cov(NxK,NPk)
+                # 🔁 Reset DR state to corrected pose
+                self.slam.dr_core.reset_to(*NxK, NPk)
         #################################################################################################
 
     # def icp_result_cb(self, msg):
@@ -205,8 +240,8 @@ class SLAMNode:
     def publish_corrected_pose(self, pose):
         odom = Odometry()
         odom.header.stamp = rospy.Time.now()
-        odom.header.frame_id = "world_ned"
-        odom.child_frame_id = "turtlebot/base_link"
+        odom.header.frame_id = "odom"
+        odom.child_frame_id = "turtlebot/base_footprint"
         odom.pose.pose.position.x = pose[0]
         odom.pose.pose.position.y = pose[1]
         odom.pose.pose.position.z = 0.0
@@ -235,7 +270,7 @@ class SLAMNode:
     def _build_cov_msg(self, pose, cov):
         msg = PoseWithCovarianceStamped()
         msg.header.stamp = rospy.Time.now()
-        msg.header.frame_id = "world_ned"
+        msg.header.frame_id = "odom"
         x, y, theta = pose
         msg.pose.pose.position.x = x
         msg.pose.pose.position.y = y
@@ -251,7 +286,7 @@ class SLAMNode:
         msg.pose.covariance = cov6.flatten().tolist()
         return msg
 
-    def publish_scans(self, scan1, scan2, frame="world_ned"):
+    def publish_scans(self, scan1, scan2, frame="odom"):
         def make_cloud(points):
             header = Header(stamp=rospy.Time.now(), frame_id=frame)
             fields = [
@@ -267,7 +302,7 @@ class SLAMNode:
     def publish_dr_odometry(self, x, y, theta, P):
         odom = Odometry()
         odom.header.stamp = rospy.Time.now()
-        odom.header.frame_id = "world_ned"
+        odom.header.frame_id = "odom"
         odom.child_frame_id = "turtlebot/kobuki/base_footprint"
         odom.pose.pose.position.x = x
         odom.pose.pose.position.y = y
@@ -294,8 +329,8 @@ class SLAMNode:
     def publish_dr_tf(self, x, y, theta):
         tf_msg = TransformStamped()
         tf_msg.header.stamp = rospy.Time.now()
-        tf_msg.header.frame_id = 'world_ned'
-        tf_msg.child_frame_id = 'turtlebot/kobuki/base_link'
+        tf_msg.header.frame_id = 'odom'
+        tf_msg.child_frame_id = 'turtlebot/kobuki/base_footprint'
         tf_msg.transform.translation.x = x
         tf_msg.transform.translation.y = y
         tf_msg.transform.translation.z = 0.0

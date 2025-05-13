@@ -59,6 +59,7 @@
         </node> -->
 
         <node name="world_ned_to_odom" pkg="tf2_ros" type="static_transform_publisher" args="0 0 0 0 0 0 world_ned odom"/>
+         <!-- <node name="world_odom_to_footprint" pkg="tf2_ros" type="static_transform_publisher" args="0 0 0 0 0 0 odom turtlebot/kobuki/base_footprint"/> -->
  
         <!-- RVIZ -->
         <node pkg="rviz" type="rviz" name="rviz" args="-d $(find localization_project)/rviz/turtlebot.rviz"/>

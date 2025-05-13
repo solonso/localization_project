@@ -13,17 +13,17 @@ class ICP:
     def __init__(self, registration_thresh=1.0):
         self.registration_thresh = registration_thresh
         
-    def icp_reg(self, curr_scan, prev_scan):
+    def icp_reg(self, curr_scan, prev_scan,T_rel):
         source = o3d.geometry.PointCloud()
         target = o3d.geometry.PointCloud()
         source.points = o3d.utility.Vector3dVector(curr_scan)
         target.points = o3d.utility.Vector3dVector(prev_scan)
 
         criteria = o3d.pipelines.registration.ICPConvergenceCriteria(
-            max_iteration=50, relative_fitness=1e-6, relative_rmse=1e-6
+            max_iteration=50, relative_fitness=1e-4, relative_rmse=1e-4
         )
         reg = o3d.pipelines.registration.registration_icp(
-            source, target, self.registration_thresh, np.identity(4),
+            source, target, 0.5, T_rel,
             o3d.pipelines.registration.TransformationEstimationPointToPoint(),
             criteria
         )

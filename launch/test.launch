@@ -10,11 +10,11 @@
     <node name="imu_node" pkg="localization_project" type="imu_node.py" output="screen" />
 
     <!-- Dead reckoning -->
-    <node name="dead_reckoning_slam" pkg="localization_project" type="DR_node.py" output="screen">
+    <!-- <node name="dead_reckoning_slam" pkg="localization_project" type="DR_node.py" output="screen">
         <param name="wheel_radius" value="0.033"/>
         <param name="wheel_base" value="0.230"/>
         <param name="use_imu" value="true"/>
-    </node>
+    </node> -->
 
     <!-- Pose manager -->
     <node name="pose_manager" pkg="localization_project" type="pose_manager_node.py" output="screen"/>
