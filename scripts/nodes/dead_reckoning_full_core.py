@@ -53,9 +53,7 @@ class DeadReckoningFullCore:
         # Update position
         self.x += v * dt * math.cos(self.theta)
         self.y += v * dt * math.sin(self.theta)
-        self.theta += w * dt
-        self.theta = math.atan2(math.sin(self.theta), math.cos(self.theta))
-
+        
         # Compute Jacobians
         Fx = np.array([
             [1, 0, -v * dt * math.sin(self.theta)],

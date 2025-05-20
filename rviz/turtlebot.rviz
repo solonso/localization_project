@@ -316,65 +316,63 @@ Visualization Manager:
       Show Axes: true
       Show Names: true
       Tree:
-        turtlebot/kobuki/base_footprint:
-          {}
         world_ned:
           odom:
-            {}
-          turtlebot/kobuki/base_link:
-            turtlebot/kobuki/cliff_sensor_front_link:
-              {}
-            turtlebot/kobuki/cliff_sensor_left_link:
-              {}
-            turtlebot/kobuki/cliff_sensor_right_link:
-              {}
-            turtlebot/kobuki/imu:
-              {}
-            turtlebot/kobuki/plates_link:
-              camera_bottom_screw_frame:
-                camera_link:
-                  camera_accel_frame:
-                    camera_accel_optical_frame:
-                      {}
-                  camera_color_frame:
-                    camera_color_optical_frame:
-                      turtlebot/kobuki/realsense_color:
-                        {}
-                  camera_depth_frame:
-                    camera_depth_optical_frame:
-                      turtlebot/kobuki/realsense_depth:
-                        {}
-                  camera_gyro_frame:
-                    camera_gyro_optical_frame:
-                      {}
-                  camera_infra1_frame:
-                    camera_infra1_optical_frame:
-                      {}
-                  camera_infra2_frame:
-                    camera_infra2_optical_frame:
-                      {}
-              turtlebot/kobuki/rplidar:
-                {}
-            turtlebot/kobuki/wheel_left_link:
-              {}
-            turtlebot/kobuki/wheel_right_link:
-              {}
-            turtlebot/swiftpro/manipulator_base_link:
-              turtlebot/swiftpro/link1:
-                turtlebot/swiftpro/link2:
-                  turtlebot/swiftpro/link3:
-                    turtlebot/swiftpro/link8A:
-                      turtlebot/swiftpro/link8B:
-                        {}
-                      turtlebot/swiftpro/link9:
-                        {}
-                  turtlebot/swiftpro/link4:
-                    {}
-                turtlebot/swiftpro/link5:
+            turtlebot/kobuki/base_footprint:
+              turtlebot/kobuki/base_link:
+                turtlebot/kobuki/cliff_sensor_front_link:
                   {}
-                turtlebot/swiftpro/link6:
-                  turtlebot/swiftpro/link7:
+                turtlebot/kobuki/cliff_sensor_left_link:
+                  {}
+                turtlebot/kobuki/cliff_sensor_right_link:
+                  {}
+                turtlebot/kobuki/imu:
+                  {}
+                turtlebot/kobuki/plates_link:
+                  camera_bottom_screw_frame:
+                    camera_link:
+                      camera_accel_frame:
+                        camera_accel_optical_frame:
+                          {}
+                      camera_color_frame:
+                        camera_color_optical_frame:
+                          turtlebot/kobuki/realsense_color:
+                            {}
+                      camera_depth_frame:
+                        camera_depth_optical_frame:
+                          turtlebot/kobuki/realsense_depth:
+                            {}
+                      camera_gyro_frame:
+                        camera_gyro_optical_frame:
+                          {}
+                      camera_infra1_frame:
+                        camera_infra1_optical_frame:
+                          {}
+                      camera_infra2_frame:
+                        camera_infra2_optical_frame:
+                          {}
+                  turtlebot/kobuki/rplidar:
                     {}
+                turtlebot/kobuki/wheel_left_link:
+                  {}
+                turtlebot/kobuki/wheel_right_link:
+                  {}
+                turtlebot/swiftpro/manipulator_base_link:
+                  turtlebot/swiftpro/link1:
+                    turtlebot/swiftpro/link2:
+                      turtlebot/swiftpro/link3:
+                        turtlebot/swiftpro/link8A:
+                          turtlebot/swiftpro/link8B:
+                            {}
+                          turtlebot/swiftpro/link9:
+                            {}
+                      turtlebot/swiftpro/link4:
+                        {}
+                    turtlebot/swiftpro/link5:
+                      {}
+                    turtlebot/swiftpro/link6:
+                      turtlebot/swiftpro/link7:
+                        {}
       Update Interval: 0
       Value: true
     - Class: rviz/Camera
@@ -641,14 +639,14 @@ Visualization Manager:
       Marker Topic: /slam/cloned_cov_ellipse
       Name: MarkerArray
       Namespaces:
-        {}
+        cov_ellipse: true
       Queue Size: 100
       Value: true
   Enabled: true
   Global Options:
     Background Color: 48; 48; 48
     Default Light: true
-    Fixed Frame: world_ned
+    Fixed Frame: odom
     Frame Rate: 30
   Name: root
   Tools:
@@ -688,9 +686,9 @@ Visualization Manager:
       Invert Z Axis: true
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Pitch: 0.9203987121582031
+      Pitch: 0.9003987312316895
       Target Frame: <Fixed Frame>
-      Yaw: 1.590370535850525
+      Yaw: 1.6303703784942627
     Saved: ~
 Window Geometry:
   Displays:

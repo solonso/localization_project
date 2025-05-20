@@ -119,7 +119,7 @@ class Visualizer:
     def publish_pose_vector(self, x, y, theta, cov3):
         msg = PoseWithCovarianceStamped()
         msg.header.stamp = rospy.Time.now()
-        msg.header.frame_id = "world_ned"
+        msg.header.frame_id = "odom"
         msg.pose.pose.position.x = x
         msg.pose.pose.position.y = y
         msg.pose.pose.position.z = 0.0
@@ -299,7 +299,7 @@ class Visualizer:
         q_cov = tf.transformations.quaternion_from_euler(0, 0, angle)
 
         ell = Marker()
-        ell.header.frame_id = "world_ned"
+        ell.header.frame_id = "odom"
         ell.header.stamp = rospy.Time.now()
         ell.ns = "cov_ellipse"
         ell.id = self.clone_id

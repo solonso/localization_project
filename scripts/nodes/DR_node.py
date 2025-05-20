@@ -49,7 +49,7 @@ class DeadReckoningNode:
         # Odometry Message
         odom = Odometry()
         odom.header.stamp = t
-        odom.header.frame_id = 'world_ned'
+        odom.header.frame_id = 'odom'
         odom.child_frame_id = 'turtlebot/kobuki/base_footprint'
 
         odom.pose.pose.position.x = x
@@ -77,7 +77,7 @@ class DeadReckoningNode:
         # TF Broadcast
         tf_msg = TransformStamped()
         tf_msg.header.stamp = t
-        tf_msg.header.frame_id = 'world_ned'
+        tf_msg.header.frame_id = 'odom'
         tf_msg.child_frame_id = 'turtlebot/kobuki/base_link'
 
         tf_msg.transform.translation.x = x

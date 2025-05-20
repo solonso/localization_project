@@ -5,7 +5,7 @@
   <xacro:arg name="manipulator_namespace" default="turtlebot/swiftpro" />
   
   <!-- Include Kobuki -->
-  <xacro:include filename="$(find kobuki_description)/urdf/kobuki.urdf.xacro" />
+  <xacro:include filename="$(find localization_project)/urdf/kobuki.urdf.xacro" />
   <!-- Include manipulator -->
   <xacro:include filename="$(find swiftpro_description)/urdf/swiftpro.urdf.xacro" />
 

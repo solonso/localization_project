@@ -85,7 +85,7 @@ class ICPNodeold(ScanBuffer):
     def publish_cloud(self, cloud_np):
         header = Header()
         header.stamp = rospy.Time.now()
-        header.frame_id = "world_ned"
+        header.frame_id = "odom"
         fields = [
             PointField('x', 0, PointField.FLOAT32, 1),
             PointField('y', 4, PointField.FLOAT32, 1),
