@@ -57,8 +57,8 @@ class SLAM(PoseManagerClass,ICP):
         self.state_cov = self.latest_cov.copy()
         self.initialized = True
  
-    def augment_scan(self, msg): #Augument state vector, Save/trim scans
-        scan_np = np.array([p[:3] for p in pc2.read_points(msg, field_names=["x", "y", "z"], skip_nans=True)])
+    def augment_scan(self, scan_np): #Augument state vector, Save/trim scans
+        
         if len(scan_np) == 0:
             return False
 

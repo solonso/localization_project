@@ -191,12 +191,12 @@ class SLAMNode:
 
         return result
 
-    def get_odom_to_camera_transform(self,odom_frame='/odom', camera_frame='/turtlebot/kobuki/base_footprint', timeout=1.0):
+    def get_transform(self,src='/odom', trg='/turtlebot/kobuki/base_footprint', timeout=1.0):
         
         # wait for the transform to become available
-        self.listener.waitForTransform(camera_frame,odom_frame , rospy.Time(0), rospy.Duration(timeout))
+        self.listener.waitForTransform(trg,src , rospy.Time(0), rospy.Duration(timeout))
         # lookupTransform(target, source, time) → transform of source in target
-        trans, rot = self.listener.lookupTransform(camera_frame,odom_frame,  rospy.Time(0))
+        trans, rot = self.listener.lookupTransform(trg,src,  rospy.Time(0))
 
         # build 4×4 matrix
         T = tf.transformations.quaternion_matrix(rot)  # fills top‐left 3×3
@@ -210,33 +210,39 @@ class SLAMNode:
         :returns:          Nx3 numpy array of points in the camera frame
         """
         # 1) get T_cam_odom
-        T_cam_odom = self.get_odom_to_camera_transform(src,tgt)
+        T_cam_odom = self.get_transform(src,tgt)
 
         # 2) make homogeneous (Nx4)
         N = cloud_odom.shape[0]
         hom = np.hstack((cloud_odom, np.ones((N,1))))  # [x,y,z,1]
-        plot_two_np_pcs(cloud_odom, cloud_odom, "transformed1.png")
+        # plot_two_np_pcs(cloud_odom, cloud_odom, "transformed1.png")
         # 3) apply transform
         cam_hom = (hom @ T_cam_odom.T)                # Nx4
         
-        plot_two_np_pcs(cam_hom, cam_hom, "transformed1.png")
+        # plot_two_np_pcs(cam_hom, cam_hom, "transformed1.png")
         # 4) drop w coordinate
         return cam_hom[:, :3]
     
     def scan_cbk(self, msg):
         ###################################### AUGMENTATION ###########################################
         # Augment SLAM state with the new scan; get pose & cov in odom frame
-        updated, pose_cov = self.slam.augment_scan(msg)
+        scan_np = np.array([p[:3] for p in pc2.read_points(msg, field_names=["x", "y", "z"], skip_nans=True)])
+        # plot_two_np_pcs(scan_np, scan_np, "transformed1.png")
+        
+        scan_np_xk = self.transform_cloud(scan_np,"/turtlebot/kobuki/base_footprint","/odom") #odom to footprint
+        updated, pose_cov = self.slam.augment_scan(scan_np_xk)
         pose, cov = pose_cov[:3], pose_cov[3]
         self.publish_pose_with_cov(pose, cov)
 
         if not updated:
             return
 
-        # Retrieve last two scans + their odom‑frame poses
-        prev_cloud_np, prev_pose = self.slam.scan_buffer.get(-2)
+        # Retrieve last two scans in base_footprint+ their odom‑frame poses
+        prev_cloud_np, prev_pose = self.slam.scan_buffer.get(-2) 
         curr_cloud_np, curr_pose = self.slam.scan_buffer.get(-1)
-        self.publish_scans(prev_cloud_np, curr_cloud_np)
+        curr_cloud_odom = self.transform_cloud(curr_cloud_np,"/odom","/turtlebot/kobuki/base_footprint") #footprint to odom
+        prev_cloud_odom = self.transform_cloud(prev_cloud_np,"/odom","/turtlebot/kobuki/base_footprint")
+        self.publish_scans(curr_cloud_odom,prev_cloud_odom)
 
         # Build homogeneous odom←prev and odom←curr transforms
         T_prev = self.slam.pose_to_transform_matrix(*prev_pose.flatten())
@@ -247,23 +253,23 @@ class SLAMNode:
         T_rel = self.displacement_guess(prev_pose,curr_pose)
         # plot_two_np_pcs(prev_cloud_np, curr_cloud_np, "ICP Aligned in Odom")
 
-        curr_cloud_r = self.transform_cloud(curr_cloud_np,"/odom","/turtlebot/kobuki/base_footprint")
-        prev_cloud_r = self.transform_cloud(prev_cloud_np,"/odom","/turtlebot/kobuki/base_footprint")
+        # curr_cloud_r = self.transform_cloud(curr_cloud_np,"/odom","/turtlebot/kobuki/base_footprint")
+        # prev_cloud_r = self.transform_cloud(prev_cloud_np,"/odom","/turtlebot/kobuki/base_footprint")
         ########################################### ICP ################################################
-        plot_two_np_pcs(curr_cloud_r, prev_cloud_r, "trasnformed.png")
+        # plot_two_np_pcs(curr_cloud_r, prev_cloud_r, "trasnformed.png")
 
         # Run point‑to‑plane ICP using that odom‐relative guess
         (dx, dy, dtheta), fitness, aligned_rel = self.slam.icp_reg(
-            curr_scan=curr_cloud_r,
-            prev_scan=prev_cloud_r,
+            curr_scan=curr_cloud_np,
+            prev_scan=prev_cloud_np,
             T_rel=T_rel,
             mode="point_to_plane"
         )
-        aligned_rel_odom = self.transform_cloud(aligned_rel,"/turtlebot/kobuki/base_footprint","/odom")
+        aligned_rel_odom = self.transform_cloud(aligned_rel,"/odom","/turtlebot/kobuki/base_footprint")
         
         # aligned_rel is curr_cloud_np points transformed into prev_scan’s frame (which is odom)
         # So they’re already in odom coordinates & ready to publish.
-        plot_two_np_pcs(prev_cloud_np, aligned_rel_odom, "ICP Aligned in Odom")
+        plot_two_np_pcs(aligned_rel_odom, aligned_rel_odom, "ICP Aligned in Odom")
 
         if fitness > 0.75:
             # Publish the aligned cloud (in odom frame)
