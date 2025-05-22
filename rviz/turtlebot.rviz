@@ -5,6 +5,7 @@ Panels:
     Property Tree Widget:
       Expanded:
         - /Global Options1
+        - /TF1
         - /TF1/Frames1
       Splitter Ratio: 0.5735294222831726
     Tree Height: 533
@@ -54,175 +55,18 @@ Visualization Manager:
     - Alpha: 1
       Class: rviz/RobotModel
       Collision Enabled: false
-      Enabled: true
+      Enabled: false
       Links:
         All Links Enabled: true
         Expand Joint Details: false
         Expand Link Details: false
         Expand Tree: false
         Link Tree Style: Links in Alphabetic Order
-        camera_accel_frame:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-        camera_accel_optical_frame:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-        camera_bottom_screw_frame:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-        camera_color_frame:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-        camera_color_optical_frame:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-        camera_depth_frame:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-        camera_depth_optical_frame:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-        camera_gyro_frame:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-        camera_gyro_optical_frame:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-        camera_infra1_frame:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-        camera_infra1_optical_frame:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-        camera_infra2_frame:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-        camera_infra2_optical_frame:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-        camera_link:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-          Value: true
-        turtlebot/kobuki/base_footprint:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-        turtlebot/kobuki/base_link:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-          Value: true
-        turtlebot/kobuki/cliff_sensor_front_link:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-        turtlebot/kobuki/cliff_sensor_left_link:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-        turtlebot/kobuki/cliff_sensor_right_link:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-        turtlebot/kobuki/imu:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-        turtlebot/kobuki/plates_link:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-          Value: true
-        turtlebot/kobuki/rplidar:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-          Value: true
-        turtlebot/kobuki/wheel_left_link:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-          Value: true
-        turtlebot/kobuki/wheel_right_link:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-          Value: true
-        turtlebot/swiftpro/link1:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-          Value: true
-        turtlebot/swiftpro/link2:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-          Value: true
-        turtlebot/swiftpro/link3:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-          Value: true
-        turtlebot/swiftpro/link4:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-          Value: true
-        turtlebot/swiftpro/link5:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-          Value: true
-        turtlebot/swiftpro/link6:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-          Value: true
-        turtlebot/swiftpro/link7:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-          Value: true
-        turtlebot/swiftpro/link8A:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-          Value: true
-        turtlebot/swiftpro/link8B:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-          Value: true
-        turtlebot/swiftpro/link9:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-          Value: true
-        turtlebot/swiftpro/manipulator_base_link:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-          Value: true
       Name: RobotModel
       Robot Description: turtlebot/robot_description
       TF Prefix: ""
       Update Interval: 0
-      Value: true
+      Value: false
       Visual Enabled: true
     - Class: rviz/TF
       Enabled: true
@@ -262,7 +106,7 @@ Visualization Manager:
         odom:
           Value: true
         turtlebot/kobuki/base_footprint:
-          Value: false
+          Value: true
         turtlebot/kobuki/base_link:
           Value: false
         turtlebot/kobuki/cliff_sensor_front_link:
@@ -276,9 +120,9 @@ Visualization Manager:
         turtlebot/kobuki/plates_link:
           Value: false
         turtlebot/kobuki/realsense_color:
-          Value: true
+          Value: false
         turtlebot/kobuki/realsense_depth:
-          Value: true
+          Value: false
         turtlebot/kobuki/rplidar:
           Value: false
         turtlebot/kobuki/wheel_left_link:
@@ -304,11 +148,11 @@ Visualization Manager:
         turtlebot/swiftpro/link8B:
           Value: false
         turtlebot/swiftpro/link9:
-          Value: true
+          Value: false
         turtlebot/swiftpro/manipulator_base_link:
           Value: false
         world_ned:
-          Value: true
+          Value: false
       Marker Alpha: 1
       Marker Scale: 0.30000001192092896
       Name: TF
@@ -635,13 +479,13 @@ Visualization Manager:
       Queue Size: 100
       Value: false
     - Class: rviz/MarkerArray
-      Enabled: true
+      Enabled: false
       Marker Topic: /slam/cloned_cov_ellipse
       Name: MarkerArray
       Namespaces:
-        cov_ellipse: true
+        {}
       Queue Size: 100
-      Value: true
+      Value: false
   Enabled: true
   Global Options:
     Background Color: 48; 48; 48
@@ -670,7 +514,7 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz/Orbit
-      Distance: 3.335628032684326
+      Distance: 0.801317572593689
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1
@@ -678,9 +522,9 @@ Visualization Manager:
         Value: false
       Field of View: 0.7853981852531433
       Focal Point:
-        X: 0.06587132811546326
-        Y: 0.45014750957489014
-        Z: -0.4628782570362091
+        X: -0.022173332050442696
+        Y: -0.060742393136024475
+        Z: -0.054355040192604065
       Focal Shape Fixed Size: false
       Focal Shape Size: 0.05000000074505806
       Invert Z Axis: true

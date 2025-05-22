@@ -120,7 +120,7 @@ class Explorer:
         # Final stop
         cmd.angular.z = 0
         self.cmd_pub.publish(cmd)
-        rospy.sleep(0.5)
+        # rospy.sleep(0.5)
 
         # Plot and publish final stitched point cloud (optional)
         if self.stitched_pc is not None:

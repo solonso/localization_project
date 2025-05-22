@@ -52,11 +52,11 @@
         </node>
 
         <!-- Run Simple Odometry -->
-        <!-- <node name="diff_drive_odom" pkg="turtlebot_simulation" type="diff_drive_odom.py" output="screen">
+        <node name="odom_to_tf" pkg="turtlebot_simulation" type="odom_to_tf.py" output="screen">
             <rosparam command="load" file="$(find turtlebot_simulation)/config/turtlebot_odom.yaml" />
             <remap from="joint_states" to="/$(arg robot_name)/joint_states"/>
-            <remap from="odom" to="/$(arg robot_name)/kobuki/odom"/>
-        </node> -->
+            <remap from="odom" to="/slam/pose_corrected"/>
+        </node>
 
         <node name="world_ned_to_odom" pkg="tf2_ros" type="static_transform_publisher" args="0 0 0 0 0 0 world_ned odom"/>
          <!-- <node name="world_odom_to_footprint" pkg="tf2_ros" type="static_transform_publisher" args="0 0 0 0 0 0 odom turtlebot/kobuki/base_footprint"/> -->

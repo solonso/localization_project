@@ -301,7 +301,7 @@
 	<include file="$(find turtlebot_simulation)/scenarios/turtlebot_featherstone.scn">
 		<arg name="robot_name" value="$(param robot_name)"/>
 		<arg name="start_position" value="3.0 -0.78 -0.2"/>
-		<arg name="start_yaw" value="${pi/2.0}"/>
+		<arg name="start_yaw" value="${0}"/>
 		<arg name="arm_yaw" value="${-pi/2}"/>
 		<arg name="arm_x" value="0.0507"/>
 		<arg name="arm_y" value="0.0"/>

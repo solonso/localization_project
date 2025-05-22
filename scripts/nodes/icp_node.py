@@ -70,7 +70,7 @@ class ICP:
             source, target, distance_threshold, T_rel, estimation, criteria
         )
 
-        T = reg.transformation@T_rel  
+        T = reg.transformation
 
         dx, dy = T[0, 3], T[1, 3]
         theta = np.arctan2(T[1, 0], T[0, 0])
