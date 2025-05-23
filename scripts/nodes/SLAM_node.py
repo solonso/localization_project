@@ -304,16 +304,16 @@ class SLAMNode:
         # aligned_rel is curr_cloud_np points transformed into prev_scan’s frame (which is odom)
         # So they’re already in odom coordinates & ready to publish.
         aligned_rel_odom=self.transform_pcd(aligned_rel, prev_pose)
-        # if fitness > 0.75:
-        # Publish the aligned cloud (in odom frame)
-        self.publish_aligned_cloud(aligned_rel_odom)
+        if fitness > 0.75:
+            # Publish the aligned cloud (in odom frame)
+            self.publish_aligned_cloud(aligned_rel_odom)
 
-        # Update SLAM with the ICP‐corrected pose increment
-        NxK, NPk = self.slam.scan_update(zp=(dx, dy, dtheta))
-        self.publish_updated_pose_with_cov(NxK, NPk)
+            # Update SLAM with the ICP‐corrected pose increment
+            NxK, NPk = self.slam.scan_update(zp=(dx, dy, dtheta))
+            self.publish_updated_pose_with_cov(NxK, NPk)
 
-        # Reset your dead‑reckoning using the corrected pose
-        self.slam.dr_core.reset_to(*NxK, NPk)
+            # Reset your dead‑reckoning using the corrected pose
+            self.slam.dr_core.reset_to(*NxK, NPk)
         #################################################################################################
 
     # def icp_result_cb(self, msg):

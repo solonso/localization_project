@@ -54,18 +54,175 @@ Visualization Manager:
     - Alpha: 1
       Class: rviz/RobotModel
       Collision Enabled: false
-      Enabled: false
+      Enabled: true
       Links:
         All Links Enabled: true
         Expand Joint Details: false
         Expand Link Details: false
         Expand Tree: false
         Link Tree Style: Links in Alphabetic Order
+        camera_accel_frame:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        camera_accel_optical_frame:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        camera_bottom_screw_frame:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        camera_color_frame:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        camera_color_optical_frame:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        camera_depth_frame:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        camera_depth_optical_frame:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        camera_gyro_frame:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        camera_gyro_optical_frame:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        camera_infra1_frame:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        camera_infra1_optical_frame:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        camera_infra2_frame:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        camera_infra2_optical_frame:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        camera_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        turtlebot/kobuki/base_footprint:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        turtlebot/kobuki/base_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        turtlebot/kobuki/cliff_sensor_front_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        turtlebot/kobuki/cliff_sensor_left_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        turtlebot/kobuki/cliff_sensor_right_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        turtlebot/kobuki/imu:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        turtlebot/kobuki/plates_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        turtlebot/kobuki/rplidar:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        turtlebot/kobuki/wheel_left_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        turtlebot/kobuki/wheel_right_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        turtlebot/swiftpro/link1:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        turtlebot/swiftpro/link2:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        turtlebot/swiftpro/link3:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        turtlebot/swiftpro/link4:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        turtlebot/swiftpro/link5:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        turtlebot/swiftpro/link6:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        turtlebot/swiftpro/link7:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        turtlebot/swiftpro/link8A:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        turtlebot/swiftpro/link8B:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        turtlebot/swiftpro/link9:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        turtlebot/swiftpro/manipulator_base_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
       Name: RobotModel
       Robot Description: turtlebot/robot_description
       TF Prefix: ""
       Update Interval: 0
-      Value: false
+      Value: true
       Visual Enabled: true
     - Class: rviz/TF
       Enabled: true
