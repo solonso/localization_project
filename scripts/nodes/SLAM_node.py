@@ -283,7 +283,7 @@ class SLAMNode:
         # T_rel = np.linalg.inv(T_prev) @ T_curr
         T_rel = self.displacement_guess(curr_pose,prev_pose)
         # plot_two_np_pcs(prev_cloud_np, curr_cloud_np, "ICP Aligned in Odom")
-
+        rospy.loginfo(T_rel)
         # curr_cloud_r = self.transform_cloud(curr_cloud_np,"/odom","/turtlebot/kobuki/base_footprint")
         # prev_cloud_r = self.transform_cloud(prev_cloud_np,"/odom","/turtlebot/kobuki/base_footprint")
         ########################################### ICP ################################################
@@ -294,25 +294,26 @@ class SLAMNode:
             curr_scan=curr_cloud_np,
             prev_scan=prev_cloud_np,
             T_rel=T_rel,
-            mode="point_to_plane"
+            # mode="point_to_point"
         )
         plot_two_np_pcs(aligned_rel, prev_cloud_odom, "ICP Aligned in Odom")
         # aligned_rel_odom = self.transform_cloud(aligned_rel,"/odom","/turtlebot/kobuki/base_footprint")
-        aligned_rel_odom = self.transform_pcd(aligned_rel, curr_pose)
-        plot_two_np_pcs(aligned_rel_odom, prev_cloud_odom, "ICP Aligned in Odom")
+        # aligned_rel_fp = self.transform_pcd(aligned_rel, curr_pose)
+        # plot_two_np_pcs(aligned_rel_fp, prev_cloud_odom, "ICP Aligned in Odom")
+        # aligned_rel_odom = self.transform_cloud(aligned_rel,"/turtlebot/kobuki/base_footprint","/odom")
         # aligned_rel is curr_cloud_np points transformed into prev_scan’s frame (which is odom)
         # So they’re already in odom coordinates & ready to publish.
+        aligned_rel_odom=self.transform_pcd(aligned_rel, prev_pose)
+        # if fitness > 0.75:
+        # Publish the aligned cloud (in odom frame)
+        self.publish_aligned_cloud(aligned_rel_odom)
 
-        if fitness > 0.75:
-            # Publish the aligned cloud (in odom frame)
-            self.publish_aligned_cloud(aligned_rel_odom)
+        # Update SLAM with the ICP‐corrected pose increment
+        NxK, NPk = self.slam.scan_update(zp=(dx, dy, dtheta))
+        self.publish_updated_pose_with_cov(NxK, NPk)
 
-            # Update SLAM with the ICP‐corrected pose increment
-            NxK, NPk = self.slam.scan_update(zp=(dx, dy, dtheta))
-            self.publish_updated_pose_with_cov(NxK, NPk)
-
-            # Reset your dead‑reckoning using the corrected pose
-            self.slam.dr_core.reset_to(*NxK, NPk)
+        # Reset your dead‑reckoning using the corrected pose
+        self.slam.dr_core.reset_to(*NxK, NPk)
         #################################################################################################
 
     # def icp_result_cb(self, msg):
@@ -357,8 +358,8 @@ class SLAMNode:
     def publish_pose_cov(self, pose_vec, cov):
         msg = self._build_cov_msg(pose_vec.flatten(), cov)
         self.pose_cov_pub.publish(msg)
-        rospy.loginfo("Published /current_pose_cov")
-        rospy.loginfo("Published red DR prediction")
+        # rospy.loginfo("Published /current_pose_cov")
+        # rospy.loginfo("Published red DR prediction")
 
 
     def _build_cov_msg(self, pose, cov):

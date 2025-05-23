@@ -5,7 +5,6 @@ Panels:
     Property Tree Widget:
       Expanded:
         - /Global Options1
-        - /TF1
         - /TF1/Frames1
       Splitter Ratio: 0.5735294222831726
     Tree Height: 533
@@ -104,6 +103,8 @@ Visualization Manager:
         camera_link:
           Value: false
         odom:
+          Value: true
+        turtlebot/base_link:
           Value: true
         turtlebot/kobuki/base_footprint:
           Value: true
@@ -217,6 +218,8 @@ Visualization Manager:
                     turtlebot/swiftpro/link6:
                       turtlebot/swiftpro/link7:
                         {}
+          turtlebot/base_link:
+            {}
       Update Interval: 0
       Value: true
     - Class: rviz/Camera
@@ -230,6 +233,7 @@ Visualization Manager:
       Unreliable: false
       Value: false
       Visibility:
+        Axes: true
         Grid: true
         MarkerArray: true
         Odometry: true
@@ -240,6 +244,9 @@ Visualization Manager:
         RobotModel: true
         TF: true
         Value: true
+        alligned scan: true
+        curr scan: true
+        prev scan: true
       Zoom Factor: 1
     - Class: rviz/Camera
       Enabled: false
@@ -252,6 +259,7 @@ Visualization Manager:
       Unreliable: false
       Value: false
       Visibility:
+        Axes: true
         Grid: true
         MarkerArray: true
         Odometry: true
@@ -262,6 +270,9 @@ Visualization Manager:
         RobotModel: true
         TF: true
         Value: true
+        alligned scan: true
+        curr scan: true
+        prev scan: true
       Zoom Factor: 1
     - Alpha: 1
       Autocompute Intensity Bounds: true
@@ -370,7 +381,7 @@ Visualization Manager:
       Invert Rainbow: false
       Max Color: 255; 255; 255
       Min Color: 0; 0; 0
-      Name: PointCloud2
+      Name: alligned scan
       Position Transformer: XYZ
       Queue Size: 10
       Selectable: true
@@ -398,7 +409,7 @@ Visualization Manager:
       Invert Rainbow: false
       Max Color: 255; 25; 0
       Min Color: 0; 0; 0
-      Name: PointCloud2
+      Name: curr scan
       Position Transformer: XYZ
       Queue Size: 10
       Selectable: true
@@ -426,7 +437,7 @@ Visualization Manager:
       Invert Rainbow: false
       Max Color: 0; 2; 255
       Min Color: 0; 0; 0
-      Name: PointCloud2
+      Name: prev scan
       Position Transformer: XYZ
       Queue Size: 10
       Selectable: true
@@ -479,13 +490,22 @@ Visualization Manager:
       Queue Size: 100
       Value: false
     - Class: rviz/MarkerArray
-      Enabled: false
+      Enabled: true
       Marker Topic: /slam/cloned_cov_ellipse
       Name: MarkerArray
       Namespaces:
-        {}
+        cov_ellipse: true
       Queue Size: 100
-      Value: false
+      Value: true
+    - Alpha: 1
+      Class: rviz/Axes
+      Enabled: true
+      Length: 1
+      Name: Axes
+      Radius: 0.009999999776482582
+      Reference Frame: turtlebot/kobuki/base_footprint
+      Show Trail: false
+      Value: true
   Enabled: true
   Global Options:
     Background Color: 48; 48; 48
@@ -514,7 +534,7 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz/Orbit
-      Distance: 0.801317572593689
+      Distance: 1.183182954788208
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1
@@ -522,9 +542,9 @@ Visualization Manager:
         Value: false
       Field of View: 0.7853981852531433
       Focal Point:
-        X: -0.022173332050442696
-        Y: -0.060742393136024475
-        Z: -0.054355040192604065
+        X: 0.1509546935558319
+        Y: 0.12581747770309448
+        Z: -0.2101893424987793
       Focal Shape Fixed Size: false
       Focal Shape Size: 0.05000000074505806
       Invert Z Axis: true
