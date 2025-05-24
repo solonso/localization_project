@@ -155,41 +155,54 @@ class SLAMNode:
        
         # self.dr_core.process_joint_state(msg)
         # self.update_dead_reckoning_pose()
-    def displacement_guess(self, xk, mapped_scan_pose):
-        """
-        This function computes the displacement between the current pose and the pose at which the scan was taken
+    
+    ###################################
+    # def displacement_guess(self, xk, mapped_scan_pose):
+    #     """
+    #     This function computes the displacement between the current pose and the pose at which the scan was taken
 
-        :param xk: the current pose
-        :type xk: numpy array of shape (3,1)
-        :param mapped_scan_pose: the scan to be registered
-        :type mapped_scan_pose: numpy array of shape (3,n)
-        :return: the displacement between the current pose and the pose at which the scan was taken
-        :rtype: numpy array of shape (3,1)
-        """
+    #     :param xk: the current pose
+    #     :type xk: numpy array of shape (3,1)
+    #     :param mapped_scan_pose: the scan to be registered
+    #     :type mapped_scan_pose: numpy array of shape (3,n)
+    #     :return: the displacement between the current pose and the pose at which the scan was taken
+    #     :rtype: numpy array of shape (3,1)
+    #     """
         
-        # replace these transformations with the transformation from which the scans were taken
-        invertedTransform = np.array([[np.cos(xk[2,0]), np.sin(xk[2,0]), 0, -xk[0,0]*np.cos(xk[2,0]) - xk[1,0]*np.sin(xk[2,0])], 
-                       [-np.sin(xk[2,0]), np.cos(xk[2,0]), 0, xk[0,0]*np.sin(xk[2,0]) - xk[1,0]*np.cos(xk[2,0])], 
-                       [0, 0, 1, 0],
-                       [0, 0, 0, 1]])
+    #     # replace these transformations with the transformation from which the scans were taken
+    #     invertedTransform = np.array([[np.cos(xk[2,0]), np.sin(xk[2,0]), 0, -xk[0,0]*np.cos(xk[2,0]) - xk[1,0]*np.sin(xk[2,0])], 
+    #                    [-np.sin(xk[2,0]), np.cos(xk[2,0]), 0, xk[0,0]*np.sin(xk[2,0]) - xk[1,0]*np.cos(xk[2,0])], 
+    #                    [0, 0, 1, 0],
+    #                    [0, 0, 0, 1]])
         
-        scanA = np.vstack((mapped_scan_pose, [1]))
-        scanA[2,0] = 0
+    #     scanA = np.vstack((mapped_scan_pose, [1]))
+    #     scanA[2,0] = 0
 
-        theta = -xk[2,0] + mapped_scan_pose[2,0]
+    #     theta = -xk[2,0] + mapped_scan_pose[2,0]
 
-        # Left-multiply the augmented array by the homogeneous matrix
-        transformed_array = np.dot(invertedTransform, scanA)
+    #     # Left-multiply the augmented array by the homogeneous matrix
+    #     transformed_array = np.dot(invertedTransform, scanA)
 
-        # Select all rows and all but the last column
-        transformed_array = transformed_array[:-1, :]
+    #     # Select all rows and all but the last column
+    #     transformed_array = transformed_array[:-1, :]
 
-        result = np.array([[np.cos(theta), -np.sin(theta), 0, transformed_array[0,0]], 
-                       [np.sin(theta), np.cos(theta), 0, transformed_array[1,0]], 
-                       [0, 0, 1, 0],
-                       [0, 0, 0, 1]])
+    #     result = np.array([[np.cos(theta), -np.sin(theta), 0, transformed_array[0,0]], 
+    #                    [np.sin(theta), np.cos(theta), 0, transformed_array[1,0]], 
+    #                    [0, 0, 1, 0],
+    #                    [0, 0, 0, 1]])
 
-        return result
+    #     return result
+    ######################################
+    def displacement_guess(self, prev_pose, curr_pose):
+        T_prev = self.slam.pose_to_transform_matrix(*prev_pose.flatten())
+        T_curr = self.slam.pose_to_transform_matrix(*curr_pose.flatten())
+        T = np.linalg.inv(T_prev) @ T_curr
+        x = T[0,-1] 
+        y =T[1,-1]
+        T[0,-1] = y
+        T[1,-1] = x
+        return  T
+
 
     def get_transform(self,src='/odom', trg='/turtlebot/kobuki/base_footprint', timeout=1.0):
         
@@ -281,7 +294,7 @@ class SLAMNode:
 
         # Relative transform from prev→curr, in odom frame
         # T_rel = np.linalg.inv(T_prev) @ T_curr
-        T_rel = self.displacement_guess(curr_pose,prev_pose)
+        T_rel = self.displacement_guess(curr_pose, prev_pose)
         # plot_two_np_pcs(prev_cloud_np, curr_cloud_np, "ICP Aligned in Odom")
         rospy.loginfo(T_rel)
         # curr_cloud_r = self.transform_cloud(curr_cloud_np,"/odom","/turtlebot/kobuki/base_footprint")
@@ -294,7 +307,8 @@ class SLAMNode:
             curr_scan=curr_cloud_np,
             prev_scan=prev_cloud_np,
             T_rel=T_rel,
-            # mode="point_to_point"
+            mode="point_to_point"
+            # mode="point_to_plane"
         )
         plot_two_np_pcs(aligned_rel, prev_cloud_odom, "ICP Aligned in Odom")
         # aligned_rel_odom = self.transform_cloud(aligned_rel,"/odom","/turtlebot/kobuki/base_footprint")
@@ -309,7 +323,27 @@ class SLAMNode:
             self.publish_aligned_cloud(aligned_rel_odom)
 
             # Update SLAM with the ICP‐corrected pose increment
-            NxK, NPk = self.slam.scan_update(zp=(dx, dy, dtheta))
+            
+            # Fix:
+            # theta = prev_pose[2, 0]
+            # R = np.array([[np.cos(theta), np.sin(theta)],
+            #             [-np.sin(theta), np.cos(theta)]])
+            # dx_local, dy_local = R @ np.array([dx, dy])
+            # zp_local = (dx_local, dy_local, dtheta)
+
+            # NxK, NPk = self.slam.scan_update(zp=zp_local)
+
+            # NxK, NPk = self.slam.scan_update(zp=(dx, dy, dtheta))
+            
+            theta = curr_pose[2, 0]
+            R = np.array([[np.cos(theta), np.sin(theta)],
+                        [-np.sin(theta),  np.cos(theta)]])
+            dx_odom, dy_odom = R @ np.array([dx, dy])
+            zp_odom = (dx_odom, dy_odom, dtheta)
+
+            NxK, NPk = self.slam.scan_update(zp=zp_odom)
+
+
             self.publish_updated_pose_with_cov(NxK, NPk)
 
             # Reset your dead‑reckoning using the corrected pose

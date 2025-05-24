@@ -28,7 +28,7 @@
         <remap from="/cloud_in" to="/exploration_cloud_in"/>     <!-- exploration cloud in managed in exploration behavior, while not exploring, it won't update -->
         <param name="frame_id" value="odom"/>
         <!-- <param name="tf_buffer" value="5.0"/> -->
-        <param name="resolution" value="0.002"/>        <!-- 2 cm voxels instead of default 5 cm -->
+        <param name="resolution" value="0.01"/>        <!-- 2 cm voxels instead of default 5 cm -->
         <param name="sensor_model/max_range" value="2"/>
         <!-- <param name="filter_ground" value="true"/> -->
         <param name="occupancy_min_z" value="-5"/>   <!-- clamp height if needed -->
