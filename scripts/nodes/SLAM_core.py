@@ -186,12 +186,41 @@ class SLAM(PoseManagerClass,ICP):
 
     #     return np.array([[x], [y], [theta]]), P
 
+
+    def try_loop_closure(self, current_scan, current_pose):
+        best_score = 0
+        best_idx = -1
+        for i, (past_scan, past_pose) in enumerate(self.scan_buffer.get_all()):
+            T_init = self.relative_pose(past_pose, current_pose)
+            aligned, score = self.icp.align(current_scan, past_scan, T_init)
+            if score > best_score:
+                best_score = score
+                best_idx = i
+
+        if best_score > 0.8:  # Set threshold
+            matched_scan, matched_pose = self.scan_buffer.get_all()[best_idx]
+            zp = self.relative_pose(matched_pose, current_pose)
+            NxK, NPk = self.scan_update(zp)
+            return NxK, NPk, best_score
+
+        return None, None, best_score
+
+    def relative_pose(self, ref_pose, target_pose):
+        dx = target_pose[0, 0] - ref_pose[0, 0]
+        dy = target_pose[1, 0] - ref_pose[1, 0]
+        dtheta = target_pose[2, 0] - ref_pose[2, 0]
+        return np.array([dx, dy, dtheta])
+
+
     def predict_computation(self, joint_state_msg, imu_yaw_msg=None):
         self.dr_core.process_joint_state(joint_state_msg)
         if imu_yaw_msg is not None:
             self.dr_core.process_imu_yaw(imu_yaw_msg)
 
         x, y, theta, P = self.dr_core.update_internal_state(mode='simple')
+        ##Wrapping
+        theta = self.wrap_angle(theta)
+        x, y = x, y
 
         pose_vec = np.array([[x], [y], [theta]])
         cov3 = P

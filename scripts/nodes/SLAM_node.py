@@ -11,12 +11,19 @@ from tf.transformations import quaternion_from_euler
 from SLAM_core import SLAM
 from visualize_node import Visualizer
 
+from std_msgs.msg import Float64MultiArray
+
 import tf2_ros
 import tf
 from geometry_msgs.msg import TransformStamped
 from sensor_msgs.msg import Imu
 from dead_reckoning_full_core import DeadReckoningFullCore
+
+import matplotlib
+matplotlib.use("Agg")
+
 from plot import plot_two_np_pcs,plot_pc
+
 
 class SLAMNode:
     def __init__(self):
@@ -47,6 +54,21 @@ class SLAMNode:
         self.aligned_pub = rospy.Publisher("/slam/scan_icp_aligned", PointCloud2, queue_size=1)
         self.imu_update_pub = rospy.Publisher("/slam/imu_update", PoseWithCovarianceStamped, queue_size=1)
 
+        ######
+        self.state_log_pub = rospy.Publisher("/slam/state_log", Float64MultiArray, queue_size=10)
+        self.slam_traj_pub = rospy.Publisher("/slam/trajectory", PoseWithCovarianceStamped, queue_size=10)
+        self.dr_traj_pub = rospy.Publisher("/dr/trajectory", PoseWithCovarianceStamped, queue_size=10)
+        rospy.Timer(rospy.Duration(0.2), self.publish_trajectories_cb)
+
+        self.map_pub = rospy.Publisher("/slam/global_map", PointCloud2, queue_size=1)
+        rospy.Timer(rospy.Duration(3.0), self.publish_stitched_scan_cb)
+
+        self.global_map_points = []
+
+
+
+
+
         # Timers
         # rospy.Timer(rospy.Duration(2), self.predict_and_update_cb)  # 10 Hz
         rospy.Timer(rospy.Duration(2), self.imu_update_cb)
@@ -62,6 +84,49 @@ class SLAMNode:
 
         # TF Broadcaster (moved from DR_node.py)
         self.tf_broadcaster = tf2_ros.TransformBroadcaster()
+
+    #########FOR TRAJECTORY PUBLISHING##########
+    def publish_trajectories_cb(self, event):
+        # DR prediction
+        if self.latest_joint_state is None:
+            return
+
+        pose_vec, cov = self.slam.predict_computation(self.latest_joint_state, self.latest_imu_yaw)
+        self.dr_traj_pub.publish(self._build_cov_msg(pose_vec.flatten(), cov))
+
+        # SLAM posterior
+        pose_vec, cov = self.slam.get_current_pose_n_cov()
+        self.slam_traj_pub.publish(self._build_cov_msg(pose_vec.flatten(), cov))
+
+    ######
+
+    def publish_stitched_scan_cb(self, event):
+        if not self.global_map_points:
+            return
+
+        all_pts = np.vstack(self.global_map_points)
+        header = Header()
+        header.stamp = rospy.Time.now()
+        header.frame_id = "odom"
+        fields = [
+            PointField('x', 0, PointField.FLOAT32, 1),
+            PointField('y', 4, PointField.FLOAT32, 1),
+            PointField('z', 8, PointField.FLOAT32, 1)
+        ]
+        cloud_msg = pc2.create_cloud(header, fields, all_pts.tolist())
+        self.map_pub.publish(cloud_msg)
+
+    # def publish_stitched_scan(self, points_np):
+    #     header = Header()
+    #     header.stamp = rospy.Time.now()
+    #     header.frame_id = "odom"
+    #     fields = [
+    #         PointField('x', 0, PointField.FLOAT32, 1),
+    #         PointField('y', 4, PointField.FLOAT32, 1),
+    #         PointField('z', 8, PointField.FLOAT32, 1)
+    #     ]
+    #     cloud_msg = pc2.create_cloud(header, fields, points_np.tolist())
+    #     self.map_pub.publish(cloud_msg)
 
 
     def predict_and_update_cb(self, event):
@@ -125,6 +190,11 @@ class SLAMNode:
                 if success:
                     pose_vec, cov = self.slam.get_current_pose_n_cov()
                     self.imu_update_pub.publish(self._build_cov_msg(pose_vec.flatten(), cov))
+                    #####
+                    msg = Float64MultiArray()
+                    msg.data = np.concatenate([pose_vec.flatten(), np.diag(cov)]).tolist()
+                    self.state_log_pub.publish(msg)
+
                      # 🔁 Reset DR state here
                     self.slam.dr_core.reset_to(*pose_vec.flatten(), cov)
 
@@ -317,10 +387,18 @@ class SLAMNode:
         # aligned_rel_odom = self.transform_cloud(aligned_rel,"/turtlebot/kobuki/base_footprint","/odom")
         # aligned_rel is curr_cloud_np points transformed into prev_scan’s frame (which is odom)
         # So they’re already in odom coordinates & ready to publish.
+        
         aligned_rel_odom=self.transform_pcd(aligned_rel, prev_pose)
         if fitness > 0.75:
             # Publish the aligned cloud (in odom frame)
             self.publish_aligned_cloud(aligned_rel_odom)
+
+            self.global_map_points.append(aligned_rel_odom)
+
+
+            # Accumulate aligned scans in world frame
+            # self.publish_stitched_scan(aligned_rel_odom)
+
 
             # Update SLAM with the ICP‐corrected pose increment
             
@@ -334,8 +412,13 @@ class SLAMNode:
             # NxK, NPk = self.slam.scan_update(zp=zp_local)
 
             # NxK, NPk = self.slam.scan_update(zp=(dx, dy, dtheta))
+
+            # theta = np.arctan2(np.sin(theta), np.cos(theta))
+
             
-            theta = curr_pose[2, 0]
+            # theta = curr_pose[2, 0]\
+            theta = np.arctan2(np.sin(curr_pose[2, 0]), np.cos(curr_pose[2, 0]))
+
             R = np.array([[np.cos(theta), np.sin(theta)],
                         [-np.sin(theta),  np.cos(theta)]])
             dx_odom, dy_odom = R @ np.array([dx, dy])
@@ -345,6 +428,15 @@ class SLAMNode:
 
 
             self.publish_updated_pose_with_cov(NxK, NPk)
+
+            self.slam_traj_pub.publish(self._build_cov_msg(NxK.flatten(), NPk))
+
+
+            #####
+            msg = Float64MultiArray()
+            msg.data = np.concatenate([NxK.flatten(), np.diag(NPk)]).tolist()
+            self.state_log_pub.publish(msg)
+
 
             # Reset your dead‑reckoning using the corrected pose
             self.slam.dr_core.reset_to(*NxK, NPk)
@@ -374,6 +466,8 @@ class SLAMNode:
         odom.pose.pose.position.x = pose[0]
         odom.pose.pose.position.y = pose[1]
         odom.pose.pose.position.z = 0.0
+        theta = np.arctan2(np.sin(theta), np.cos(theta))
+
         q = quaternion_from_euler(0, 0, pose[2])
         odom.pose.pose.orientation.x = q[0]
         odom.pose.pose.orientation.y = q[1]
@@ -401,6 +495,9 @@ class SLAMNode:
         msg.header.stamp = rospy.Time.now()
         msg.header.frame_id = "odom"
         x, y, theta = pose
+        ####
+        theta = np.arctan2(np.sin(theta), np.cos(theta))
+
         msg.pose.pose.position.x = x
         msg.pose.pose.position.y = y
         q = quaternion_from_euler(0, 0, theta)
@@ -437,6 +534,9 @@ class SLAMNode:
         odom.pose.pose.position.y = y
         odom.pose.pose.position.z = 0.0
 
+        theta = np.arctan2(np.sin(theta), np.cos(theta))
+
+
         q = quaternion_from_euler(0, 0, theta)
         odom.pose.pose.orientation.x = q[0]
         odom.pose.pose.orientation.y = q[1]
@@ -464,6 +564,9 @@ class SLAMNode:
         tf_msg.transform.translation.y = y
         tf_msg.transform.translation.z = 0.0
 
+        theta = np.arctan2(np.sin(theta), np.cos(theta))
+
+
         q = quaternion_from_euler(0, 0, theta)
         tf_msg.transform.rotation.x = q[0]
         tf_msg.transform.rotation.y = q[1]
@@ -479,6 +582,9 @@ class SLAMNode:
         msg.pose.pose.position.x = x
         msg.pose.pose.position.y = y
         msg.pose.pose.position.z = 0.0
+
+        theta = np.arctan2(np.sin(theta), np.cos(theta))
+
 
         q = quaternion_from_euler(0, 0, theta)
         msg.pose.pose.orientation.x = q[0]

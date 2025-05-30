@@ -18,6 +18,7 @@ class PoseManagerClass():
         y = msg.pose.pose.position.y
         q = msg.pose.pose.orientation
         _, _, theta = euler_from_quaternion([q.x, q.y, q.z, q.w])
+        theta = np.arctan2(np.sin(theta), np.cos(theta))
         pose_vec = np.array([[x], [y], [theta]])
 
         full_cov = np.array(msg.pose.covariance).reshape(6, 6)
@@ -31,6 +32,7 @@ class PoseManagerClass():
         y = msg.pose.pose.position.y
         q = msg.pose.pose.orientation
         _, _, theta = euler_from_quaternion([q.x, q.y, q.z, q.w])
+        theta = np.arctan2(np.sin(theta), np.cos(theta))
         pose_vec = np.array([[x], [y], [theta]])
 
         full_cov = np.array(msg.pose.covariance).reshape(6, 6)

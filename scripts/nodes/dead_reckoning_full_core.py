@@ -82,4 +82,3 @@ class DeadReckoningFullCore:
         self.y = y
         self.theta = theta
         self.P = P.copy()
-

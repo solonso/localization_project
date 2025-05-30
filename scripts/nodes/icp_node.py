@@ -52,12 +52,22 @@ class ICP:
         )
 
         # Extract final result
+        # T = reg.transformation
+        # dx, dy = T[0, 3], T[1, 3]
+        # theta = np.arctan2(T[1, 0], T[0, 0])
+        # theta = np.arctan2(np.sin(theta), np.cos(theta))
+        # aligned_np = np.asarray(source.transform(T).points)
+
+        # return (dx, dy, theta), reg.fitness, aligned_np
+
         T = reg.transformation
         dx, dy = T[0, 3], T[1, 3]
         theta = np.arctan2(T[1, 0], T[0, 0])
-        aligned_np = np.asarray(source.transform(T).points)
+        theta = np.arctan2(np.sin(theta), np.cos(theta))  # ← wrapped angle
 
+        aligned_np = np.asarray(source.transform(T).points)
         return (dx, dy, theta), reg.fitness, aligned_np
+
 
         
     # def icp_reg(self, curr_scan, prev_scan,T_rel):
