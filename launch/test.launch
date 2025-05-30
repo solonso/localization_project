@@ -44,4 +44,22 @@
         <param name="registration_thresh" value="0.7"/>
         <param name="icp_covariance" value="[0.05, 0.05, 0.02]"/>
     </node>
+
+    <!-- Rosbag Logger -->
+    <node name="rosbag_logger"
+      pkg="rosbag"
+      type="record"
+      output="screen"
+      launch-prefix="bash -c 'sleep 5; exec $0 $@'"
+      args="-O /home/chibuzo/rosbags/slam_run.bag
+            /slam/pose
+            /dead_reckoning/pose
+            /slam/scan_icp_aligned
+            /slam/scan_curr
+            /slam/scan_prev
+            /slam/state_log
+            /slam/trajectory
+            /dr/trajectory
+            /tf /tf_static"/>
+
 </launch>

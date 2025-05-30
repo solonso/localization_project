@@ -4,7 +4,7 @@
     <arg name="simulation_data" default="$(find localization_project)/resources"/>
     <arg name="scenario_description" default="$(find localization_project)/scenarios/turtlebot_planning.scn"/>
     <arg name="simulation_rate" default="1000.0"/>
-    <arg name="graphics_resolution" default="1200 800"/>
+    <arg name="graphics_resolution" default="800 800"/>
     <arg name="graphics_quality" default="high"/>
 
     <!-- Static transform -->
