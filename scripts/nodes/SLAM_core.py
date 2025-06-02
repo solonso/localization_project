@@ -77,15 +77,7 @@ class SLAM(PoseManagerClass,ICP):
         self.trim_state_if_needed()
         rospy.loginfo(f"Augmented State Vector,xk.Shape:{np.shape(self.state_vector)}, Pk_Shape: {np.shape(self.state_cov)}")
         return len(self.scan_buffer.scans) > 1, [x, y, theta, cov]
-    # def get_pose_vec(self):
-    #     x = self.latest_pose.position.x
-    #     y = self.latest_pose.position.y
-    #     _, _, theta = euler_from_quaternion([
-    #         self.latest_pose.orientation.x,
-    #         self.latest_pose.orientation.y,
-    #         self.latest_pose.orientation.z,
-    #         self.latest_pose.orientation.w])
-    #     return np.array([[x], [y], [theta]])
+   
 
     def trim_state_if_needed(self):
         if len(self.scan_buffer.scans) > self.max_poses:
@@ -134,14 +126,24 @@ class SLAM(PoseManagerClass,ICP):
 
         return np.vstack((rel_pos, [[rel_theta]]))
     
-    def scan_update(self, zp):
-        if len(self.scan_buffer.scans) < 2:
+    def scan_update(self, zp, loop_index=None):
+        num_poses = len(self.scan_buffer.scans)
+        if num_poses < 2:
             rospy.logwarn("Not enough scans in buffer for scan update.")
             return False, None
 
-        curr_idx = len(self.scan_buffer.scans) - 1
-        prev_idx = curr_idx - 1
+        # Determine pose indices based on update type
+        if loop_index is None:  # Consecutive scan update
+            curr_idx = num_poses - 1
+            prev_idx = curr_idx - 1
+        else:  # Loop closure update
+            if loop_index >= num_poses - 1 or loop_index < 0:
+                rospy.logwarn(f"Invalid loop index {loop_index}. Must be in [0, {num_poses-2}]")
+                return False, None
+            prev_idx = loop_index
+            curr_idx = num_poses - 1  # Current pose is always last
 
+        # Get poses directly from state vector using indices
         xk_prev_scan = self.scan_buffer.get(prev_idx)[1]  # previous pose
         xk_curr_scan = self.scan_buffer.get(curr_idx)[1]   # current pose
 
@@ -152,59 +154,22 @@ class SLAM(PoseManagerClass,ICP):
 
         # Step 2: Innovation
         innovation = delta - zk
-
-        # Normalize angle
         innovation[2, 0] = np.arctan2(np.sin(innovation[2, 0]), np.cos(innovation[2, 0]))
 
         # Step 3: Mahalanobis test
         D, S = self.compute_mahalanobis_distance(innovation, H)
         if D > 5.991:
-            rospy.loginfo("ICP rejected by Mahalanobis gating (D=%.3f)", D)
+            rospy.loginfo("Update rejected by Mahalanobis gating (D=%.3f)", D)
             return False, None
 
         # Step 4: Kalman update
         self.apply_kalman_update(innovation, H, S)
 
-        corrected_pose = self.state_vector[-3:, 0]
-        corrected_cov = self.state_cov[-3:,-3:]
-        return corrected_pose,corrected_cov
-
-    # def predict(self, joint_state_msg, imu_yaw_msg=None):
-    #     self.dr_core.process_joint_state(joint_state_msg)
-    #     if imu_yaw_msg is not None:
-    #         self.dr_core.process_imu_yaw(imu_yaw_msg)
-
-    #     x, y, theta, P = self.dr_core.update_internal_state(mode='simple')
-
-    #     if not self.initialized:
-    #         self.state_vector = np.array([[x], [y], [theta]])
-    #         self.state_cov = P.copy()
-    #         self.initialized = True
-    #     else:
-    #         self.state_vector[-3:, 0] = np.array([x, y, theta])
-    #         self.state_cov[-3:, -3:] = P
-
-    #     return np.array([[x], [y], [theta]]), P
-
-
-    def try_loop_closure(self, current_scan, current_pose):
-        best_score = 0
-        best_idx = -1
-        for i, (past_scan, past_pose) in enumerate(self.scan_buffer.get_all()):
-            T_init = self.relative_pose(past_pose, current_pose)
-            aligned, score = self.icp.align(current_scan, past_scan, T_init)
-            if score > best_score:
-                best_score = score
-                best_idx = i
-
-        if best_score > 0.8:  # Set threshold
-            matched_scan, matched_pose = self.scan_buffer.get_all()[best_idx]
-            zp = self.relative_pose(matched_pose, current_pose)
-            NxK, NPk = self.scan_update(zp)
-            return NxK, NPk, best_score
-
-        return None, None, best_score
-
+        # Return updated current pose and its covariance
+        corrected_pose = self.state_vector[3*curr_idx:3*curr_idx+3, 0]
+        corrected_cov = self.state_cov[3*curr_idx:3*curr_idx+3, 3*curr_idx:3*curr_idx+3]
+        return corrected_pose, corrected_cov
+ 
     def relative_pose(self, ref_pose, target_pose):
         dx = target_pose[0, 0] - ref_pose[0, 0]
         dy = target_pose[1, 0] - ref_pose[1, 0]
@@ -310,44 +275,7 @@ class SLAM(PoseManagerClass,ICP):
         homog_pc = np.hstack((pc_np, np.ones((N, 1))))  # (N, 4)
         transformed_pc = (T @ homog_pc.T).T[:, :3]       # (N, 3)
         return transformed_pc
-
-
-    # def update_with_imu(self, imu_yaw):
-    #     if not self.initialized:
-    #         rospy.logwarn("IMU update skipped: state not initialized")
-    #         return False
-
-    #     idx = self.get_latest_pose_index()
-    #     theta_est = self.state_vector[3 * idx + 2, 0]
-
-    #     z = np.array([[imu_yaw]])
-    #     z_hat = np.array([[theta_est]])
-
-    #     innovation = z - z_hat
-    #     innovation[0, 0] = np.arctan2(np.sin(innovation[0, 0]), np.cos(innovation[0, 0]))
-
-    #     H = np.zeros((1, self.state_vector.shape[0]))
-    #     H[0, 3 * idx + 2] = 1.0
-         
-
-    #     D, S = self.compute_mahalanobis_distance(innovation, H, self.Rk)
-
-    #     if D > 3.84:
-    #         rospy.loginfo("IMU update rejected by Mahalanobis gating (D=%.3f)", D)
-    #         return False
-
-    #     self.apply_kalman_update(innovation, H, S)
-    #     rospy.loginfo("IMU update accepted. Yaw corrected by %.4f rad", innovation[0, 0])
-    #     return True
-
-    # def compute_obs_jacobian(self, xk_prev_scan, xk_curr_scan):
-    #     # n = int(self.state_vector.shape[0] / 3)
-    #     H = np.zeros((3, 6))
-    #     H[:,3:]= self.J_1oplus(self.ominus(xk_curr_scan),xk_prev_scan)@self.J_ominus(xk_curr_scan)
-    #     H[:,0:3] = self.J_2oplus(xk_curr_scan) # H is not dynamic will always be 3x6
-        
-    #     return H
-
+ 
     def compute_obs_jacobian(self, xk_prev, xk_curr):
         n_poses = self.state_vector.shape[0] // 3
         H = np.zeros((3, 3 * n_poses))

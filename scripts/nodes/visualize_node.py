@@ -43,6 +43,7 @@ class Visualizer:
         rospy.Subscriber('/scan_pose_cov', PoseWithCovarianceStamped, self.SLAM_scan_cbk)
         rospy.Subscriber('/slam/updated_cov', PoseWithCovarianceStamped, self.updated_cov_cbk)
         rospy.Subscriber('/slam/imu_update', PoseWithCovarianceStamped, self.imu_update_cov_cbk)
+        rospy.Subscriber('/slam/loop_close_cov', PoseWithCovarianceStamped, self.loop_close_cov_cbk)
         
         #enable visualization of covariance ellipse for DeadReckoning
         self.enable_vis_covar = rospy.get_param("~visualize_dr_cov", True)
@@ -60,7 +61,16 @@ class Visualizer:
         self.icp_cov_pub = rospy.Publisher('/slam/icp_covariance_ellipses', MarkerArray, queue_size=10)
         self.icp_id = 0
         #################
- 
+        
+    def loop_close_cov_cbk(self, msg):
+        pose_data = self.pose_callback(msg)
+        if pose_data is None:
+            return  # skip if pose_callback decided not to clone
+
+        x, y, theta, cov3 = pose_data
+        msg = self.publish_pose_vector(x, y, theta, cov3)
+        self.clone_callback(msg, ColorRGBA(0.5, 0.0, 0.5, 0.4), life=0)
+
     def imu_update_cov_cbk(self,msg): # Sky blue
         pose_data = self.pose_callback(msg)
         if pose_data is None:

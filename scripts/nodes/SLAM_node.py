@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-
 import rospy
 import numpy as np
 from std_msgs.msg import Float32MultiArray, Float64, Header
@@ -50,6 +49,7 @@ class SLAMNode:
         self.corrected_pose_pub = rospy.Publisher("/slam/pose_corrected", Odometry, queue_size=1)
         self.vis_aug_cov = rospy.Publisher("/scan_pose_cov", PoseWithCovarianceStamped, queue_size=1)
         self.vis_updated_cov = rospy.Publisher("/slam/updated_cov", PoseWithCovarianceStamped, queue_size=1)
+        self.vis_loop_close_cov = rospy.Publisher("/slam/loop_close_cov", PoseWithCovarianceStamped, queue_size=1)
         self.pose_cov_pub = rospy.Publisher("/current_pose_cov", PoseWithCovarianceStamped, queue_size=1)
         self.aligned_pub = rospy.Publisher("/slam/scan_icp_aligned", PointCloud2, queue_size=1)
         self.imu_update_pub = rospy.Publisher("/slam/imu_update", PoseWithCovarianceStamped, queue_size=1)
@@ -116,17 +116,6 @@ class SLAMNode:
         cloud_msg = pc2.create_cloud(header, fields, all_pts.tolist())
         self.map_pub.publish(cloud_msg)
 
-    # def publish_stitched_scan(self, points_np):
-    #     header = Header()
-    #     header.stamp = rospy.Time.now()
-    #     header.frame_id = "odom"
-    #     fields = [
-    #         PointField('x', 0, PointField.FLOAT32, 1),
-    #         PointField('y', 4, PointField.FLOAT32, 1),
-    #         PointField('z', 8, PointField.FLOAT32, 1)
-    #     ]
-    #     cloud_msg = pc2.create_cloud(header, fields, points_np.tolist())
-    #     self.map_pub.publish(cloud_msg)
 
 
     def predict_and_update_cb(self, event):
@@ -204,75 +193,31 @@ class SLAMNode:
         self.latest_imu_yaw = msg
         self.latest_imu_time = rospy.Time.now()
         self.dr_core.process_imu_yaw(msg)
-    
-    # def update_dead_reckoning_pose(self):
-    #     x, y, theta, P = self.dr_core.update_internal_state(mode='simple')
-
-    #     self.publish_dr_odometry(x, y, theta, P)
-    #     self.publish_dr_tf(x, y, theta)
-    #     self.publish_pose_covariance(x, y, theta, P)
-
-
-
-    # def joint_state_cb(self, msg):
-    #     self.latest_joint_state = msg
-
 
 
     def joint_state_cb(self, msg):
         self.latest_joint_state = msg
         self.predict_and_publish()
-       
-        # self.dr_core.process_joint_state(msg)
-        # self.update_dead_reckoning_pose()
-    
-    ###################################
-    # def displacement_guess(self, xk, mapped_scan_pose):
-    #     """
-    #     This function computes the displacement between the current pose and the pose at which the scan was taken
-
-    #     :param xk: the current pose
-    #     :type xk: numpy array of shape (3,1)
-    #     :param mapped_scan_pose: the scan to be registered
-    #     :type mapped_scan_pose: numpy array of shape (3,n)
-    #     :return: the displacement between the current pose and the pose at which the scan was taken
-    #     :rtype: numpy array of shape (3,1)
-    #     """
-        
-    #     # replace these transformations with the transformation from which the scans were taken
-    #     invertedTransform = np.array([[np.cos(xk[2,0]), np.sin(xk[2,0]), 0, -xk[0,0]*np.cos(xk[2,0]) - xk[1,0]*np.sin(xk[2,0])], 
-    #                    [-np.sin(xk[2,0]), np.cos(xk[2,0]), 0, xk[0,0]*np.sin(xk[2,0]) - xk[1,0]*np.cos(xk[2,0])], 
-    #                    [0, 0, 1, 0],
-    #                    [0, 0, 0, 1]])
-        
-    #     scanA = np.vstack((mapped_scan_pose, [1]))
-    #     scanA[2,0] = 0
-
-    #     theta = -xk[2,0] + mapped_scan_pose[2,0]
-
-    #     # Left-multiply the augmented array by the homogeneous matrix
-    #     transformed_array = np.dot(invertedTransform, scanA)
-
-    #     # Select all rows and all but the last column
-    #     transformed_array = transformed_array[:-1, :]
-
-    #     result = np.array([[np.cos(theta), -np.sin(theta), 0, transformed_array[0,0]], 
-    #                    [np.sin(theta), np.cos(theta), 0, transformed_array[1,0]], 
-    #                    [0, 0, 1, 0],
-    #                    [0, 0, 0, 1]])
-
-    #     return result
     ######################################
+    # def displacement_guess(self, prev_pose, curr_pose):
+    #     T_prev = self.slam.pose_to_transform_matrix(*prev_pose.flatten())
+    #     T_curr = self.slam.pose_to_transform_matrix(*curr_pose.flatten())
+    #     T = np.linalg.inv(T_prev) @ T_curr
+    #     x = T[0,-1] 
+    #     y =T[1,-1]
+    #     T[0,-1] = y
+    #     T[1,-1] = x
+    #     return  T
     def displacement_guess(self, prev_pose, curr_pose):
+        """
+        Returns relative transform T_rel such that:
+        T_curr ≈ T_prev @ T_rel
+        So T_rel = inv(T_prev) @ T_curr
+        """
         T_prev = self.slam.pose_to_transform_matrix(*prev_pose.flatten())
         T_curr = self.slam.pose_to_transform_matrix(*curr_pose.flatten())
-        T = np.linalg.inv(T_prev) @ T_curr
-        x = T[0,-1] 
-        y =T[1,-1]
-        T[0,-1] = y
-        T[1,-1] = x
-        return  T
-
+        T_rel = np.linalg.inv(T_prev) @ T_curr
+        return T_rel
 
     def get_transform(self,src='/odom', trg='/turtlebot/kobuki/base_footprint', timeout=1.0):
         
@@ -335,117 +280,111 @@ class SLAMNode:
      
 
     def scan_cbk(self, msg):
-        ###################################### AUGMENTATION ###########################################
-        # Augment SLAM state with the new scan; get pose & cov in odom frame
+        # === Augment SLAM state with new scan ===
         scan_np = np.array([p[:3] for p in pc2.read_points(msg, field_names=["x", "y", "z"], skip_nans=True)])
-        # plot_two_np_pcs(scan_np, scan_np, "transformed1.png")
-        
-        scan_np_xk = self.transform_cloud(scan_np,"/turtlebot/kobuki/base_footprint","/odom") #odom to footprint
+        scan_np_xk = self.transform_cloud(scan_np, "/turtlebot/kobuki/base_footprint", "/odom")
         updated, pose_cov = self.slam.augment_scan(scan_np_xk)
+        
         pose, cov = pose_cov[:3], pose_cov[3]
         self.publish_pose_with_cov(pose, cov)
 
         if not updated:
             return
 
-        # Retrieve last two scans in base_footprint+ their odom‑frame poses
-        prev_cloud_np, prev_pose = self.slam.scan_buffer.get(-2) 
+        # === Prepare scans and poses ===
+        prev_cloud_np, prev_pose = self.slam.scan_buffer.get(-2)
         curr_cloud_np, curr_pose = self.slam.scan_buffer.get(-1)
-        # curr_cloud_odom = self.transform_cloud(curr_cloud_np,"/odom","/turtlebot/kobuki/base_footprint") #footprint to odom
-        # prev_cloud_odom = self.transform_cloud(prev_cloud_np,"/odom","/turtlebot/kobuki/base_footprint")
-        curr_cloud_odom=self.transform_pcd(curr_cloud_np, curr_pose)
-        prev_cloud_odom=self.transform_pcd(prev_cloud_np, prev_pose)
+
+        curr_cloud_odom = self.transform_pcd(curr_cloud_np, curr_pose)
+        prev_cloud_odom = self.transform_pcd(prev_cloud_np, prev_pose)
         plot_two_np_pcs(curr_cloud_odom, prev_cloud_odom, "transformed1.png")
-        self.publish_scans(prev_cloud_odom,curr_cloud_odom)
+        self.publish_scans(prev_cloud_odom, curr_cloud_odom)
 
-        # Build homogeneous odom←prev and odom←curr transforms
-        T_prev = self.slam.pose_to_transform_matrix(*prev_pose.flatten())
-        T_curr = self.slam.pose_to_transform_matrix(*curr_pose.flatten())
+        T_rel = self.displacement_guess(curr_pose,prev_pose)
 
-        # Relative transform from prev→curr, in odom frame
-        # T_rel = np.linalg.inv(T_prev) @ T_curr
-        T_rel = self.displacement_guess(curr_pose, prev_pose)
-        # plot_two_np_pcs(prev_cloud_np, curr_cloud_np, "ICP Aligned in Odom")
-        rospy.loginfo(T_rel)
-        # curr_cloud_r = self.transform_cloud(curr_cloud_np,"/odom","/turtlebot/kobuki/base_footprint")
-        # prev_cloud_r = self.transform_cloud(prev_cloud_np,"/odom","/turtlebot/kobuki/base_footprint")
-        ########################################### ICP ################################################
-        # plot_two_np_pcs(curr_cloud_r, prev_cloud_r, "trasnformed.png")
-
-        # Run point‑to‑plane ICP using that odom‐relative guess
+        # === Run ICP registration ===
         (dx, dy, dtheta), fitness, aligned_rel = self.slam.icp_reg(
             curr_scan=curr_cloud_np,
             prev_scan=prev_cloud_np,
             T_rel=T_rel,
             mode="point_to_point"
-            # mode="point_to_plane"
         )
-        plot_two_np_pcs(aligned_rel, prev_cloud_odom, "ICP Aligned in Odom")
-        # aligned_rel_odom = self.transform_cloud(aligned_rel,"/odom","/turtlebot/kobuki/base_footprint")
-        # aligned_rel_fp = self.transform_pcd(aligned_rel, curr_pose)
-        # plot_two_np_pcs(aligned_rel_fp, prev_cloud_odom, "ICP Aligned in Odom")
-        # aligned_rel_odom = self.transform_cloud(aligned_rel,"/turtlebot/kobuki/base_footprint","/odom")
-        # aligned_rel is curr_cloud_np points transformed into prev_scan’s frame (which is odom)
-        # So they’re already in odom coordinates & ready to publish.
         
-        aligned_rel_odom=self.transform_pcd(aligned_rel, prev_pose)
-        if fitness > 0.75:
-            # Publish the aligned cloud (in odom frame)
-            self.publish_aligned_cloud(aligned_rel_odom)
+        aligned_rel_odom = self.transform_pcd(aligned_rel, prev_pose)
+        plot_two_np_pcs(aligned_rel_odom, prev_cloud_odom, "ICP Aligned in Odom")
 
+        if fitness > 0.75:
+            self.publish_aligned_cloud(aligned_rel_odom)
             self.global_map_points.append(aligned_rel_odom)
 
-
-            # Accumulate aligned scans in world frame
-            # self.publish_stitched_scan(aligned_rel_odom)
-
-
-            # Update SLAM with the ICP‐corrected pose increment
-            
-            # Fix:
-            # theta = prev_pose[2, 0]
-            # R = np.array([[np.cos(theta), np.sin(theta)],
-            #             [-np.sin(theta), np.cos(theta)]])
-            # dx_local, dy_local = R @ np.array([dx, dy])
-            # zp_local = (dx_local, dy_local, dtheta)
-
-            # NxK, NPk = self.slam.scan_update(zp=zp_local)
-
-            # NxK, NPk = self.slam.scan_update(zp=(dx, dy, dtheta))
-
-            # theta = np.arctan2(np.sin(theta), np.cos(theta))
-
-            
-            # theta = curr_pose[2, 0]\
             theta = np.arctan2(np.sin(curr_pose[2, 0]), np.cos(curr_pose[2, 0]))
-
             R = np.array([[np.cos(theta), np.sin(theta)],
-                        [-np.sin(theta),  np.cos(theta)]])
+                        [-np.sin(theta), np.cos(theta)]])
             dx_odom, dy_odom = R @ np.array([dx, dy])
             zp_odom = (dx_odom, dy_odom, dtheta)
 
             NxK, NPk = self.slam.scan_update(zp=zp_odom)
-
-
             self.publish_updated_pose_with_cov(NxK, NPk)
-
             self.slam_traj_pub.publish(self._build_cov_msg(NxK.flatten(), NPk))
 
-
-            #####
             msg = Float64MultiArray()
             msg.data = np.concatenate([NxK.flatten(), np.diag(NPk)]).tolist()
             self.state_log_pub.publish(msg)
 
-
-            # Reset your dead‑reckoning using the corrected pose
             self.slam.dr_core.reset_to(*NxK, NPk)
-        #################################################################################################
 
-    # def icp_result_cb(self, msg):
-    #     updated, corrected_pose,corrected_cov = self.slam.process_icp_result(msg) # msg-> 70% overlapping aligned scan
-    #     if updated:
-    #         self.publish_pose_with_cov(corrected_pose, corrected_cov)
+        # === Loop closure ===
+        if self.slam.scan_buffer.size() < 3:
+            return
+
+        loop_pose, loop_cov, score, idx = self.try_loop_closure(curr_cloud_np, curr_pose)
+        
+        if loop_pose is not None:
+            rospy.loginfo(f"[Loop Closure] Match with scan {idx} — score {score:.2f}")
+            self.publish_loop_close_cov(loop_pose, loop_cov)
+            self.slam_traj_pub.publish(self._build_cov_msg(loop_pose.flatten(), loop_cov))
+
+            msg = Float64MultiArray()
+            msg.data = np.concatenate([loop_pose.flatten(), np.diag(loop_cov)]).tolist()
+            self.state_log_pub.publish(msg)
+ 
+        else:
+            rospy.loginfo(f"[Loop Closure] No match found (best score: {score:.2f})")
+        #################################################################################################
+    
+ 
+    
+    def try_loop_closure(self, current_scan, current_pose):
+        best_score = 0
+        best_idx = -1
+        best_T_icp = None  # Store the best ICP transformation
+
+        # Search nearby candidates  
+        candidate_indices = list(range(self.slam.scan_buffer.size()-1))
+        
+        for i in candidate_indices:
+            past_scan, past_pose = self.slam.scan_buffer.get(i)
+            T_rel = self.displacement_guess(current_pose,past_pose)
+            T_icp, score, _ = self.slam.icp_reg(current_scan, past_scan, T_rel, "point_to_point")
+            
+            if score > best_score:
+                best_score = score
+                best_idx = i
+                best_T_icp = T_icp  # Retain refined transformation
+ 
+        threshold = 0.8
+
+        if best_score > threshold and best_T_icp is not None:
+            dx, dy = best_T_icp[0], best_T_icp[1]
+            dtheta = best_T_icp[2] 
+            zp = np.array([[dx], [dy], [dtheta]])
+
+            # Pass best_idx to link poses correctly
+            NxK, NPk = self.slam.scan_update(zp, loop_index=best_idx)
+            return NxK, NPk, best_score, best_idx
+
+        return None, None, best_score, None
+
     def publish_aligned_cloud(self, cloud_np):
         header = Header()
         header.stamp = rospy.Time.now()
@@ -478,7 +417,11 @@ class SLAMNode:
     def publish_pose_with_cov(self, pose, cov):
         msg = self._build_cov_msg(pose, cov)
         self.vis_aug_cov.publish(msg)
-    
+
+    def publish_loop_close_cov(self, pose, cov):
+        msg = self._build_cov_msg(pose, cov)
+        self.vis_loop_close_cov.publish(msg)
+
     def publish_updated_pose_with_cov(self, pose, cov):
         msg = self._build_cov_msg(pose, cov)
         self.vis_updated_cov.publish(msg)
