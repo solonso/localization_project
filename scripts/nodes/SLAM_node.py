@@ -317,11 +317,11 @@ class SLAMNode:
             self.publish_aligned_cloud(aligned_rel_odom)
             self.global_map_points.append(aligned_rel_odom)
 
-            theta = np.arctan2(np.sin(curr_pose[2, 0]), np.cos(curr_pose[2, 0]))
+            theta = self.slam.wrap_angle(np.arctan2(np.sin(curr_pose[2, 0]), np.cos(curr_pose[2, 0])))
             R = np.array([[np.cos(theta), np.sin(theta)],
                         [-np.sin(theta), np.cos(theta)]])
             dx_odom, dy_odom = R @ np.array([dx, dy])
-            zp_odom = (dx_odom, dy_odom, dtheta)
+            zp_odom = (dx_odom, dy_odom, self.slam.wrap_angle(dtheta))
 
             NxK, NPk = self.slam.scan_update(zp=zp_odom)
             self.publish_updated_pose_with_cov(NxK, NPk)
@@ -376,7 +376,7 @@ class SLAMNode:
 
         if best_score > threshold and best_T_icp is not None:
             dx, dy = best_T_icp[0], best_T_icp[1]
-            dtheta = best_T_icp[2] 
+            dtheta = self.slam.wrap_angle(best_T_icp[2])
             zp = np.array([[dx], [dy], [dtheta]])
 
             # Pass best_idx to link poses correctly

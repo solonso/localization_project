@@ -69,7 +69,7 @@ class Visualizer:
 
         x, y, theta, cov3 = pose_data
         msg = self.publish_pose_vector(x, y, theta, cov3)
-        self.clone_callback(msg, ColorRGBA(0.5, 0.0, 0.5, 0.4), life=0)
+        self.clone_callback(msg, ColorRGBA(0.5, 0.0, 0.5, 0.8), life=0)
 
     def imu_update_cov_cbk(self,msg): # Sky blue
         pose_data = self.pose_callback(msg)

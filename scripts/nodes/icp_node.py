@@ -38,7 +38,8 @@ class ICP:
             raise ValueError(f"Unsupported ICP mode: {mode}")
 
         # ICP parameters
-        distance_threshold = 0.25
+        avg_nn_dist = np.mean(source.compute_nearest_neighbor_distance())
+        distance_threshold = 0.3
         criteria = o3d.pipelines.registration.ICPConvergenceCriteria(
             max_iteration=200,
             relative_fitness=1e-4,

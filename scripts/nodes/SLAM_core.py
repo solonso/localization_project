@@ -166,8 +166,12 @@ class SLAM(PoseManagerClass,ICP):
         self.apply_kalman_update(innovation, H, S)
 
         # Return updated current pose and its covariance
-        corrected_pose = self.state_vector[3*curr_idx:3*curr_idx+3, 0]
-        corrected_cov = self.state_cov[3*curr_idx:3*curr_idx+3, 3*curr_idx:3*curr_idx+3]
+        if loop_index is not None:
+            corrected_pose = self.state_vector[3*loop_index:3*loop_index+3, 0]
+            corrected_cov = self.state_cov[3*loop_index:3*loop_index+3, 3*loop_index:3*loop_index+3]
+        else:
+            corrected_pose = self.state_vector[3*curr_idx:3*curr_idx+3, 0]
+            corrected_cov = self.state_cov[3*curr_idx:3*curr_idx+3, 3*curr_idx:3*curr_idx+3]
         return corrected_pose, corrected_cov
  
     def relative_pose(self, ref_pose, target_pose):
