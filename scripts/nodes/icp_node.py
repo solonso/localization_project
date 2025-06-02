@@ -39,7 +39,7 @@ class ICP:
 
         # ICP parameters
         avg_nn_dist = np.mean(source.compute_nearest_neighbor_distance())
-        distance_threshold = 0.3
+        distance_threshold = 0.25
         criteria = o3d.pipelines.registration.ICPConvergenceCriteria(
             max_iteration=200,
             relative_fitness=1e-4,

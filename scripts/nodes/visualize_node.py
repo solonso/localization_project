@@ -69,7 +69,7 @@ class Visualizer:
 
         x, y, theta, cov3 = pose_data
         msg = self.publish_pose_vector(x, y, theta, cov3)
-        self.clone_callback(msg, ColorRGBA(0.5, 0.0, 0.5, 0.8), life=0)
+        self.clone_callback(msg, ColorRGBA(0.5, 0.0, 0.5, 0.8), life=0,height=0.07)
 
     def imu_update_cov_cbk(self,msg): # Sky blue
         pose_data = self.pose_callback(msg)
@@ -275,7 +275,7 @@ class Visualizer:
         # Increment the drop marker id for uniqueness.
         self.drop_marker_id += 1
     
-    def clone_callback(self, msg,color=ColorRGBA(0.2, 0.8, 0.2, 0.3),life = 3):
+    def clone_callback(self, msg,color=ColorRGBA(0.2, 0.8, 0.2, 0.3),life=3,height=0.05):
         x = msg.pose.pose.position.x
         y = msg.pose.pose.position.y
         q = msg.pose.pose.orientation
@@ -298,7 +298,7 @@ class Visualizer:
         marker.pose.orientation = msg.pose.pose.orientation
         marker.scale.x = 0.05
         marker.scale.y = 0.05
-        marker.scale.z = 0.05
+        marker.scale.z = height
         marker.color = ColorRGBA(0.1, 0.1, 0.8, 1.0)
 
         # Covariance ellipse
