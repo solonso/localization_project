@@ -7,7 +7,7 @@ class ScanBuffer:
     def __init__(self, max_scans):
         self.scans = []       # list of np.array Nx3
         self.poses = []       # list of np.array 3x1
-        self.max_scans = rospy.get_param("~max_scans", 11)
+        self.max_scans = max_scans  # Use the passed parameter, not ROS param
 
     def add(self, cloud_np, pose_np):
         """
@@ -23,7 +23,16 @@ class ScanBuffer:
         self.scans.append(cloud_np)
         self.poses.append(pose_np)
 
-        if len(self.scans) > self.max_scans:
+        # Automatic trimming disabled - scans will not be automatically removed
+        # if len(self.scans) > self.max_scans:
+        #     self.scans.pop(0)
+        #     self.poses.pop(0)
+
+    def pop_oldest(self):
+        """
+        Remove the oldest scan and pose from the buffer.
+        """
+        if len(self.scans) > 0:
             self.scans.pop(0)
             self.poses.pop(0)
 

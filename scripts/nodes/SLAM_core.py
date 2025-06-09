@@ -80,11 +80,13 @@ class SLAM(PoseManagerClass,ICP):
    
 
     def trim_state_if_needed(self):
-        if len(self.scan_buffer.scans) > self.max_poses:
-            self.scan_buffer.pop_oldest()
-            self.state_vector = np.delete(self.state_vector, [3, 4, 5], axis=0)
-            self.state_cov = np.delete(self.state_cov, [3, 4, 5], axis=0)
-            self.state_cov = np.delete(self.state_cov, [3, 4, 5], axis=1)
+        # Automatic trimming disabled - state and scans will not be automatically removed
+        # if len(self.scan_buffer.scans) > self.max_poses:
+        #     self.scan_buffer.pop_oldest()
+        #     self.state_vector = np.delete(self.state_vector, [3, 4, 5], axis=0)
+        #     self.state_cov = np.delete(self.state_cov, [3, 4, 5], axis=0)
+        #     self.state_cov = np.delete(self.state_cov, [3, 4, 5], axis=1)
+        pass
 
     def get_scan_pair(self):
         curr_idx = len(self.scan_buffer.scans) - 1
