@@ -282,8 +282,8 @@ class SLAMNode:
     def scan_cbk(self, msg):
         # === Augment SLAM state with new scan ===
         scan_np = np.array([p[:3] for p in pc2.read_points(msg, field_names=["x", "y", "z"], skip_nans=True)])
-        scan_np_xk = self.transform_cloud(scan_np, "/turtlebot/kobuki/base_footprint", "/odom")
-        updated, pose_cov = self.slam.augment_scan(scan_np_xk)
+        scan_np_xk = self.transform_cloud(scan_np, "/turtlebot/kobuki/base_footprint", "/odom") # NOTE
+        updated, pose_cov = self.slam.augment_scan(scan_np)
         
         pose, cov = pose_cov[:3], pose_cov[3]
         self.publish_pose_with_cov(pose, cov)
@@ -310,10 +310,15 @@ class SLAMNode:
             mode="point_to_point"
         )
         
-        aligned_rel_odom = self.transform_pcd(aligned_rel, prev_pose)
-        plot_two_np_pcs(aligned_rel_odom, prev_cloud_odom, "ICP Aligned in Odom")
+        # aligned_rel_odom = self.transform_pcd(aligned_rel, prev_pose)
+        # plot_two_np_pcs(aligned_rel_odom, prev_cloud_odom, "ICP Aligned in Odom")
+        aligned_rel_odom = aligned_rel
 
-        if fitness > 0.75:
+        rospy.loginfo(f"ICP Results:")
+        rospy.loginfo(f"  dx: {dx}, dy: {dy}, dtheta: {dtheta}")
+        rospy.loginfo(f"  Fitness: {fitness}")
+
+        if fitness > 0.75: # NOTE: it was 0.75
             self.publish_aligned_cloud(aligned_rel_odom)
             self.global_map_points.append(aligned_rel_odom)
 
@@ -388,7 +393,7 @@ class SLAMNode:
     def publish_aligned_cloud(self, cloud_np):
         header = Header()
         header.stamp = rospy.Time.now()
-        header.frame_id = "odom"
+        header.frame_id = "turtlebot/kobuki/rplidar"
         fields = [
             PointField('x', 0, PointField.FLOAT32, 1),
             PointField('y', 4, PointField.FLOAT32, 1),
@@ -455,7 +460,7 @@ class SLAMNode:
         msg.pose.covariance = cov6.flatten().tolist()
         return msg
 
-    def publish_scans(self, scan1, scan2, frame="odom"):
+    def publish_scans(self, scan1, scan2, frame="turtlebot/kobuki/rplidar"):
         def make_cloud(points):
             header = Header(stamp=rospy.Time.now(), frame_id=frame)
             fields = [

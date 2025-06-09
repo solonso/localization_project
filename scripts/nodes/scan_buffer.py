@@ -24,6 +24,7 @@ class ScanBuffer:
         self.poses.append(pose_np)
 
         if len(self.scans) > self.max_scans:
+            print("len scans: ", len(self.scans))
             self.scans.pop(0)
             self.poses.pop(0)
 

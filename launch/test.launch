@@ -24,6 +24,10 @@
         <param name="vis_cov_interval" value="3.0"/>
     </node>
 
+    <!-- Lidar manager-->
+    <node name="laserscan_to_pointcloud" pkg="localization_project" type="laser_scan_to_point_cloud_node.py" output="screen"/>
+
+
     <!-- Octomap -->
     <include file="$(find localization_project)/launch/octomap.launch"/>
 
@@ -46,7 +50,7 @@
     </node>
 
     <!-- Rosbag Logger -->
-    <node name="rosbag_logger"
+    <!-- <node name="rosbag_logger"
       pkg="rosbag"
       type="record"
       output="screen"
@@ -60,6 +64,6 @@
             /slam/state_log
             /slam/trajectory
             /dr/trajectory
-            /tf /tf_static"/>
+            /tf /tf_static"/> -->
 
 </launch>

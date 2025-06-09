@@ -148,7 +148,7 @@ class Visualizer:
         msg.pose.covariance = cov6.flatten().tolist()
 
         # self.clone_pub.publish(msg)
-        rospy.loginfo("Published cloned pose at (%.2f, %.2f, %.2f)", x, y, theta)
+        #rospy.loginfo("Published cloned pose at (%.2f, %.2f, %.2f)", x, y, theta)
         return msg
     
     def odom_callback(self, msg):

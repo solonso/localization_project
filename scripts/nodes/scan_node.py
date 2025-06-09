@@ -3,7 +3,7 @@ import rospy
 import numpy as np
 from geometry_msgs.msg import Twist
 from std_msgs.msg import Bool
-from sensor_msgs.msg import PointCloud2 
+from sensor_msgs.msg import PointCloud2, LaserScan
 from std_srvs.srv import Empty
 from plot import plot_pc  # Assuming this plots the point cloud
 
@@ -30,19 +30,33 @@ class Explorer:
         self.stitched_pc = None
         self.final_scan = rospy.Publisher("/final_scan", PointCloud2, queue_size=1)
 
+        # === NEW FEATURE: lidar Handling ===
+        self.lidar_pc_sub = rospy.Subscriber("/lidar_pointcloud", PointCloud2, self.lidar_pc_cb)
+        self.last_lidar_pc = None
+        self.last_lidar_time = None
+
         # scan only on demand
         rospy.Subscriber("/teleop_scan", Bool, self.scan_trigger_cb)
 
         rospy.set_param("/scan_mode", False)
 
+    def lidar_pc_cb(self, pc_msg):
+        self.last_lidar_pc = pc_msg
+        # current_time = pc_msg.header.stamp.to_sec()
+        # if self.last_lidar_time is None or (current_time - self.last_lidar_time > 1):
+        #     self.last_lidar_pc = pc_msg
+        #     self.final_scan.publish(pc_msg)
+        #     self.last_lidar_time = current_time
+        
 
     def scan_trigger_cb(self, msg):
         if msg.data:
             # Fire off one full scan
             rospy.loginfo("Teleop scan msg received")
-            self.start_scan()
-            self.rotate_in_place()
-            self.stop_scan()
+            # self.start_scan()
+            # self.rotate_in_place()
+            # self.stop_scan()
+            self.final_scan.publish(self.last_lidar_pc)
 
     def octomap_cb(self, msg):
         self.stitched_pc = msg

@@ -242,11 +242,11 @@ class SLAM(PoseManagerClass,ICP):
         self.state_cov = (I - K @ H) @ self.state_cov @ (I - K @ H).T
 
         # Log diagnostic info
-        rospy.loginfo("IMU update accepted")
-        rospy.loginfo("Yaw prediction: %.3f", predicted_meas.item())
-        rospy.loginfo("Yaw measurement: %.3f", yaw_measurement)
-        rospy.loginfo("Innovation: %.3f", innovation)
-        rospy.loginfo("D²: %.3f", D_squared)
+        # rospy.loginfo("IMU update accepted")
+        # rospy.loginfo("Yaw prediction: %.3f", predicted_meas.item())
+        # rospy.loginfo("Yaw measurement: %.3f", yaw_measurement)
+        # rospy.loginfo("Innovation: %.3f", innovation)
+        # rospy.loginfo("D²: %.3f", D_squared)
 
         return True
     

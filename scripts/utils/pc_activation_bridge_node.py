@@ -26,7 +26,8 @@ class BridgeActivationNode:
             rospy.loginfo_once("Bridge is active. Forwarding point cloud.")
             self.pc_pub.publish(msg)
         else:
-            rospy.loginfo_throttle(5, "Bridge inactive. Skipping point cloud forwarding.")
+            pass
+            # rospy.loginfo_throttle(5, "Bridge inactive. Skipping point cloud forwarding.")
 
     def cbk_bridge_activation(self, msg):
         """
